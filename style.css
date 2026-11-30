@@ -9,10 +9,6 @@ body{padding:24px 16px calc(24px + env(safe-area-inset-bottom))}
 @media (max-width:560px){#grid{grid-template-columns:repeat(4,1fr);gap:8px}}
 .d{position:relative;aspect-ratio:1;border:1px dashed #3a4166;background:var(--door);color:var(--fg);font:inherit;font-size:clamp(16px,4vw,26px);cursor:pointer;border-radius:4px;transition:transform .15s,background .15s,border-color .15s;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px}
 .d small{font-size:10px;color:var(--dim)}
-.d.open{border-style:solid;border-color:var(--green)}
-.d.open small{color:var(--green)}
-.d.today{border-style:solid;border-color:var(--gold);box-shadow:0 0 14px rgba(255,209,102,.3)}
-.d.today small{color:var(--gold)}
 .d.locked{opacity:.55;cursor:not-allowed}
 .d:not(.locked):hover{transform:translateY(-2px);background:var(--door2)}
 .d.shake{animation:shake .35s}
