@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII-Adventskalender</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="calendar">
+  <pre id="title" aria-label="Adventskalender"></pre>
+  <p class="sub">Jeden Tag ein Türchen. Schummeln gilt nicht. ✦</p>
+  <div id="grid"></div>
+  <p id="hint" class="hint" role="status"></p>
+</main>
+
+<section id="door" hidden>
+  <button id="back" aria-label="Zurück">← zurück</button>
+  <div id="stage"><canvas id="art"></canvas></div>
+  <p id="caption"></p>
+</section>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
