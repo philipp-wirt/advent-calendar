@@ -1,7 +1,7 @@
 // Türchen 1: eine Rose, die aus dem Schnee wächst und aufblüht.
 registerDay(1, {
   cols: 90, rows: 56,
-  caption: "Türchen 1 · Eine Rose für dich",
+  caption: "Türchen 1",
   frame(g, t) {
     const { ease, clamp, hash, ramp } = ASCII;
     const W = g.cols, H = g.rows, ground = H - 4;
@@ -97,10 +97,5 @@ registerDay(1, {
         g.set(bx + Math.cos(a) * d, by + Math.sin(a) * d / ASP, ph < .5 ? "+" : "*", `rgba(255,230,160,${Math.sin(ph * Math.PI)})`, 20);
       }
     }
-
-    // --- Text unten ---
-    const msg = "~ fuer dich ~";
-    const a = clamp((t - 5.5) / 1.5);
-    if (a > 0) g.text(Math.round(W / 2 - msg.length / 2), H - 2, msg.slice(0, Math.ceil(msg.length * a)), "#ffd166");
   },
 });
