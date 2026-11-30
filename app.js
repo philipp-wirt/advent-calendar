@@ -8,7 +8,7 @@ const TITLE = String.raw`
      .          /\          *         .
                /  \    A D V E N T S -
       *       /<>  \       K A L E N D E R
-             /  o   \        .         *
+             /  o   \      f ü r   C L A R A
             /________\   *        .
      .         |  |             *         .
 `;
