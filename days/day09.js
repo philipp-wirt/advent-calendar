@@ -3,6 +3,11 @@
 (() => {
   const RAMP = ".:-=+*#%@";
   const LOOP = 24;
+  const FONT = {
+    E: ["####", "#   ", "### ", "#   ", "####"], M: ["#   #", "## ##", "# # #", "#   #", "#   #"],
+    P: ["### ", "#  #", "### ", "#   ", "#   "], I: ["###", " # ", " # ", " # ", "###"], R: ["### ", "#  #", "### ", "# # ", "#  #"],
+  };
+  const EMPIRE_W = [..."EMPIRE"].reduce((w, L) => w + FONT[L][0].length * 2 + 2, -2);
   // Wer macht wann was: [Start, Ende, wer, was]
   const PLAN = [
     [0.6, 3.6, "A", "talk"], [3.4, 6, "B", "drink"],
@@ -53,6 +58,28 @@
         g.text(q0 + Math.floor(w / 2) - side, y + 2, side > 0 ? "\\" : "/", col, z);
       };
 
+      // Figur skalieren: alles wird um den Fußpunkt (fx, GY) mit Faktor k verkleinert
+      const rig = (fx, k) => {
+        const PX = x => fx + (x - fx) * k, PY = y => GY + (y - GY) * k;
+        return {
+          cap: (ax, ay, bx, by, r0, r1, m, z) => cap(PX(ax), PY(ay), PX(bx), PY(by), r0 * k, r1 * k, m, z),
+          ell: (cx, cy, rx, ry, m, z) => ell(PX(cx), PY(cy), rx * k, ry * k, m, z),
+          cup: (x, y, a, lv, z) => cup(PX(x), PY(y), a, lv, z),
+          dot: (x, y, c, col, z) => g.set(X(PX(x)), PY(y), c, col, z),
+          PX, PY,
+        };
+      };
+      // Gedankenblase mit Herz: kleine Kreise steigen auf, oben ein pochendes Herz
+      const thought = (x, y, dir, a) => {
+        if (a <= 0) return;
+        const col = `rgba(255,240,245,${a * 0.8})`;
+        g.set(X(x), y, "°", col, 85); g.set(X(x + dir * 1.2), y - 2, "o", col, 85); g.set(X(x + dir * 2.6), y - 4.5, "O", col, 85);
+        const big = Math.sin(T * 6) > 0;
+        const hc = `hsla(350,85%,${big ? 68 : 60}%,${a})`, hx = X(x + dir * 4.6), hy = y - 8;
+        if (big) { g.text(Math.round(hx) - 2, hy - 1, "@@ @@", hc, 86); g.text(Math.round(hx) - 2, hy, "@@@@@", hc, 86); g.text(Math.round(hx) - 1, hy + 1, "@@@", hc, 86); g.set(hx, hy + 2, "@", hc, 86); }
+        else { g.text(Math.round(hx) - 1, hy - 1, "@ @", hc, 86); g.text(Math.round(hx) - 1, hy, "@@@", hc, 86); g.set(hx, hy + 1, "@", hc, 86); }
+      };
+
       // ---------- Hintergrund (in kühlem Blau, damit die zwei gut zu sehen sind) ----------
       const P1 = 22, P2 = 72;                                          // Pfeiler bis P1, Wand ab P2 (Einheiten)
       for (let r = 0; r < GY - 3; r++) for (let q = 0; q < W; q++) {
@@ -70,12 +97,27 @@
           g.set(q, r, n > 0.93 ? ":" : ".", hsl(40, 50, 32 + n * 10), -50);
         }
       }
-      // Schild an der Wand
-      const SX = X(76), SY = 20;
-      for (let r = SY; r < SY + 16; r++) for (let q = Math.round(SX); q < Math.round(SX) + 22; q++) g.set(q, r, r === SY || r === SY + 15 ? "-" : q === Math.round(SX) || q === Math.round(SX) + 21 ? "|" : " ", hsl(30, 10, 55), -40);
-      ASCII.disc(g, SX + 11, SY + 5, 3.4, 2.2, (dx, dy) => [Math.hypot(dx, dy) < 0.5 ? "S" : "@", hsl(30, 10, 85)], -39);
-      g.text(Math.round(SX) + 3, SY + 10, "STRAKKINO", hsl(35, 30, 85), -39);
-      g.text(Math.round(SX) + 4, SY + 12, "B O L O G N A", hsl(35, 15, 65), -39);
+      // Pub-Schild über dem Tor: dunkelgrün mit Goldschrift
+      const B0 = Math.round(X(P1)) + 2, B1 = Math.round(X(P2)) - 2, BW = B1 - B0;
+      for (let r = 0; r <= 15; r++) for (let q = B0; q <= B1; q++) {
+        const edge = r === 0 || r === 15, side = q === B0 || q === B1;
+        g.set(q, r, edge ? "=" : side ? "|" : hash(q, r, 11) > 0.8 ? "." : " ", edge || side ? hsl(40, 45, 45) : hsl(160, 30, 18), -40);
+      }
+      const e0 = B0 + Math.round((BW - EMPIRE_W) / 2);
+      let px = e0;
+      for (const L of "EMPIRE") {                                     // große Buchstaben aus einer kleinen Pixelschrift
+        const rows = FONT[L];
+        rows.forEach((line, r) => [...line].forEach((c, k) => {
+          if (c === " ") return;
+          g.set(px + k * 2, 5 + r, "#", hsl(44, 75, 62 - r * 3), -39); g.set(px + k * 2 + 1, 5 + r, "#", hsl(44, 75, 54 - r * 3), -39);
+        }));
+        px += rows[0].length * 2 + 2;
+      }
+      const shine = (Math.floor(T * 6) % 40);                         // kleiner Glanz, der über die Schrift läuft
+      g.text(e0 + 2, 3, "English", hsl(44, 60, 75), -39);
+      g.text(e0 + EMPIRE_W - 2, 3, "+", `rgba(255,230,160,${0.5 + 0.5 * Math.sin(T * 3)})`, -39);
+      const sub = "P U B   &   R E S T A U R A N T";
+      [...sub].forEach((c, k) => c !== " " && g.set(B0 + Math.round((BW - sub.length) / 2) + k, 13, c, hsl(44, 60, Math.abs(k - shine) < 2 ? 88 : 70), -39));
       // Boden: Terrazzo, vorne Gehsteig-Platten
       for (let r = GY - 3; r < R; r++) for (let q = 0; q < W; q++) {
         const n = hash(q, r, 7), side = r >= GY + 3;
@@ -96,9 +138,12 @@
       const fill = clamp(t / 1.2);                                    // am Anfang füllt sich das Bier
       const level = who => clamp(0.85 * ease(fill) - sips(who) * 0.22);
 
+      // Anziehung: beide lehnen sich immer wieder zueinander
+      const pull = Math.pow(0.5 + 0.5 * Math.sin(T * 0.9), 2);
+      const KA = 0.86, KB = 0.76;                                     // er ist größer als sie
       // ---------- Er (links, schaut nach rechts) ----------
       {
-        const fx = 34, dA = act("A", "drink"), tA = act("A", "talk"), cA = act("AB", "cheers");
+        const fx = 34.5, { cap, ell, cup, dot, PX, PY } = rig(fx, KA), ln = pull * 1.6, dA = act("A", "drink"), tA = act("A", "talk"), cA = act("AB", "cheers");
         const d = lift(dA), ch = lift(cA), bob = Math.sin(T * 1.3) * 0.25;
         const SKIN = { h: 24, s: 45, l: 62 }, BLACK = { h: 260, s: 8, l: 40 }, SHOE = { h: 30, s: 12, l: 38 };
         const HAIR = { h: 22, s: 35, l: 20, tex: (q, r, s) => "/|(\\"[Math.floor(hash(q, r, 4) * 4)] };
@@ -106,32 +151,33 @@
         cap(fx - 1.2, GY - 27, fx - 1.6, GY - 1.6, 2.3, 1.7, BLACK, 10);
         cap(fx + 1.4, GY - 27, fx + 2, GY - 1.8, 2.3, 1.7, BLACK, 12);
         const sh = GY - 45 + bob;
-        cap(fx, GY - 27, fx + 0.6 - d * 0.6, sh + 1, 4.4, 5.2, BLACK, 15);
-        cap(fx + 1.2, sh - 1, fx + 1.6 - d * 0.4, sh - 4, 1.4, 1.4, SKIN, 14);
-        const hx = fx + 2 - d * 0.8, hy = sh - 7.6 + (tA ? Math.sin(T * 9) * 0.25 : 0);
+        cap(fx, GY - 27, fx + 0.6 - d * 0.6 + ln, sh + 1, 4.4, 5.2, BLACK, 15);
+        cap(fx + 1.2 + ln, sh - 1, fx + 1.6 - d * 0.4 + ln, sh - 4, 1.4, 1.4, SKIN, 14);
+        const hx = fx + 2 - d * 0.8 + ln * 1.2, hy = sh - 7.6 + (tA ? Math.sin(T * 9) * 0.25 : 0);
         ell(hx, hy, 3.1, 4, SKIN, 20); ell(hx + 3, hy + 0.4, 0.8, 0.8, SKIN, 21);                  // Kopf + Nase
         ell(hx - 0.4, hy - 2.2, 3.4, 2.4, HAIR, 22); cap(hx - 2.6, hy - 1.5, hx - 2.4, hy + 1.6, 1.1, 0.9, HAIR, 22);
         cap(hx + 0.2, hy - 2.8, hx + 2.6, hy - 2.2, 1.2, 0.6, HAIR, 23);                          // Pony nach vorne
-        g.set(X(hx + 1.7), hy - 0.4, "•", "#1a1410", 24);
+        dot(hx + 1.7, hy - 0.4, "•", "#1a1410", 24);
+        if (act("B", "talk")) { const p = act("B", "talk")[0]; thought(PX(hx - 1), PY(hy - 5), -1, clamp(Math.min(p - 0.25, 1 - p) * 6)); }
         const open = (tA && Math.sin(T * 14) > 0) || (cA && cA[0] > 0.45 && cA[0] < 0.8);
-        g.set(X(hx + 2.4), hy + 2, open ? "o" : "-", "#5a2a20", 24);
+        dot(hx + 2.4, hy + 2, open ? "o" : (tA ? "-" : "‿"), "#5a2a20", 24);
         // hinterer Arm: gestikuliert beim Reden
         const g1 = tA ? Math.sin(T * 5) : 0;
         const [bx, by] = [fx + 5 + g1 * 1.2, GY - 31 - Math.abs(g1) * 3];
-        const [be, bey] = elbow(fx - 1.5, sh + 1, bx, by, 9, 8.5, -1);
-        cap(fx - 1.5, sh + 1, be, bey, 1.8, 1.4, BLACK, 9); cap(be, bey, bx, by, 1.3, 1.1, SKIN, 9);
+        const [be, bey] = elbow(fx - 1.5 + ln, sh + 1, bx, by, 9, 8.5, -1);
+        cap(fx - 1.5 + ln, sh + 1, be, bey, 1.8, 1.4, BLACK, 9); cap(be, bey, bx, by, 1.3, 1.1, SKIN, 9);
         // vorderer Arm mit Becher: Ruhe -> Mund (trinken) bzw. -> Mitte (anstoßen)
         const rx = fx + 6, ry = GY - 32;
-        const tx = rx + (hx + 3.4 - rx) * d + (fx + 8.2 - rx) * ch, ty = ry + (hy + 4.6 - ry) * d + (sh + 5 - ry) * ch;
-        const [ex, ey] = elbow(fx + 2.6, sh + 1, tx, ty, 9, 8.5, -1);
-        cap(fx + 2.6, sh + 1, ex, ey, 2, 1.6, BLACK, 26); cap(ex, ey, tx, ty, 1.4, 1.2, SKIN, 27);
+        const tx = rx + (hx + 3.4 - rx) * d + (fx + (43.2 - fx) / KA - rx) * ch, ty = ry + (hy + 4.6 - ry) * d + (GY - 32 / KA - ry) * ch;
+        const [ex, ey] = elbow(fx + 2.6 + ln, sh + 1, tx, ty, 9, 8.5, -1);
+        cap(fx + 2.6 + ln, sh + 1, ex, ey, 2, 1.6, BLACK, 26); cap(ex, ey, tx, ty, 1.4, 1.2, SKIN, 27);
         cup(tx + 0.4 + d * 0.6, ty - 1.8 - d * 0.6, -d * 0.9 + ch * 0.15, level("A"), 28);
-        if (tA) bubble(hx + 2, hy - 9, WORDS.A[Math.floor(tA[1] / 4) % 3], 1, clamp(Math.min(tA[0], 1 - tA[0]) * 8));
+        if (tA) bubble(PX(hx + 2), PY(hy - 6) - 3, WORDS.A[Math.floor(tA[1] / 4) % 3], 1, clamp(Math.min(tA[0], 1 - tA[0]) * 8));
       }
 
       // ---------- Sie (rechts, schaut nach links) ----------
       {
-        const fx = 54, dB = act("B", "drink"), tB = act("B", "talk"), cB = act("AB", "cheers");
+        const fx = 54, { cap, ell, cup, dot, PX, PY } = rig(fx, KB), ln = -pull * 1.6, dB = act("B", "drink"), tB = act("B", "talk"), cB = act("AB", "cheers");
         const d = lift(dB), ch = lift(cB), sway = Math.sin(T * 1.1 + 1) * 0.3;
         const SKIN = { h: 22, s: 50, l: 68 }, JEANS = { h: 214, s: 45, l: 64 };
         const OLIVE = { h: 72, s: 32, l: 38 }, SHOE = { h: 40, s: 15, l: 88 };
@@ -142,38 +188,48 @@
         cap(fx - 1.2, GY - 30.5, fx + 1.2, GY - 30.5, 2.4, 2.4, JEANS, 13);                     // Hüfte
         cap(fx + sway * 0.3, GY - 31, fx + sway * 0.5, GY - 34, 3.2, 3.3, SKIN, 13);              // Bauch
         const sh = GY - 46 + Math.sin(T * 1.3 + 2) * 0.2;
-        cap(fx + sway * 0.5, GY - 34.5, fx - 0.2 + sway + d * 0.4, sh + 1, 3.8, 4.4, OLIVE, 15);
-        for (let k = -2; k <= 2; k++) g.set(X(fx + k * 1.2 + sway * 0.5), GY - 34.5, k % 2 ? "-" : "=", hsl(72, 30, 50), 16); // Saum
-        const hx = fx - 1.2 + sway + d * 0.6, hy = sh - 7.4 + (tB ? Math.sin(T * 8) * 0.2 : 0);
+        cap(fx + sway * 0.5, GY - 34.5, fx - 0.2 + sway + d * 0.4 + ln, sh + 1, 3.8, 4.4, OLIVE, 15);
+        for (let k = -2; k <= 2; k++) dot(fx + k * 1.2 + sway * 0.5, GY - 34.5, k % 2 ? "-" : "=", hsl(72, 30, 50), 16); // Saum
+        const hx = fx - 1.2 + sway + d * 0.6 + ln * 1.2, hy = sh - 7.4 + (tB ? Math.sin(T * 8) * 0.2 : 0);
         cap(hx + 0.8, sh - 1, hx + 0.6, sh - 4, 1.2, 1.2, SKIN, 14);
-        // lange blonde Haare: hinter dem Kopf bis zur Brust, eine Strähne vorne
-        const wv = Math.sin(T * 1.6) * 0.3;
-        cap(hx + 1.2, hy - 1, hx + 2.6 + wv, sh + 9, 3.4, 2.4, HAIR, 13);
+        // lange blonde Haare: hinter dem Kopf bis zur Taille, Strähnen vorne
+        const wv = Math.sin(T * 1.6) * 0.4;
+        cap(hx + 1.2, hy - 1, hx + 2.8 + wv, sh + 17, 3.6, 2.2, HAIR, 13);
+        cap(hx + 0.4, hy, hx + 1 + wv, sh + 14, 2.6, 1.6, HAIR, 13.5);
         ell(hx + 0.4, hy - 0.6, 3.6, 4.6, HAIR, 17);
         ell(hx - 0.6, hy, 2.7, 3.7, SKIN, 20); ell(hx - 3.2, hy + 0.3, 0.7, 0.8, SKIN, 21);
         cap(hx - 1.4, hy - 3.6, hx + 1.6, hy - 2.4, 1.3, 1.6, HAIR, 22);                         // Scheitel
-        cap(hx + 1.6, hy - 2, hx + 2.2 + wv, hy + 7, 1.4, 1.2, HAIR, 23);
-        g.set(X(hx - 2), hy - 0.4, "•", "#20304a", 24);
+        cap(hx + 1.6, hy - 2, hx + 2.2 + wv, hy + 7, 1.4, 1.2, HAIR, 23); cap(hx - 2.6, hy - 2, hx - 2.4 + wv * 0.5, sh + 9, 1.1, 1, HAIR, 23);
+        dot(hx - 2, hy - 0.4, "•", "#20304a", 24);
+        { const tA2 = act("A", "talk"); if (tA2) { const p = tA2[0]; thought(PX(hx + 1), PY(hy - 5), 1, clamp(Math.min(p - 0.25, 1 - p) * 6)); } }
         const open = (tB && Math.sin(T * 13) > 0) || (cB && cB[0] > 0.45 && cB[0] < 0.8);
-        g.set(X(hx - 2.6), hy + 2, open ? "o" : "-", "#a04050", 24);
+        dot(hx - 2.6, hy + 2, open ? "o" : (tB ? "-" : "‿"), "#a04050", 24);
         // beide Hände am Becher
         const rx = fx - 4, ry = GY - 35;
-        const tx = rx + (hx - 3.4 - rx) * d + (fx - 8.6 - rx) * ch, ty = ry + (hy + 4.6 - ry) * d + (sh + 5 - ry) * ch;
-        const [ex, ey] = elbow(fx + 1.6 + sway, sh + 1.4, tx + 0.6, ty + 0.6, 8.5, 8, 1);
-        cap(fx + 1.6 + sway, sh + 1.4, ex, ey, 1.4, 1.1, SKIN, 9); cap(ex, ey, tx + 0.6, ty + 0.6, 1.1, 0.9, SKIN, 9);
-        const [fx2, fy2] = elbow(fx - 2 + sway, sh + 1.2, tx + 0.4, ty + 0.2, 8.5, 8, 1);
-        cap(fx - 2 + sway, sh + 1.2, fx2, fy2, 1.4, 1.1, SKIN, 26); cap(fx2, fy2, tx + 0.4, ty + 0.2, 1.1, 0.9, SKIN, 27);
-        g.text(X(fx2 + (tx - fx2) * 0.7) - 1, Math.round(fy2 + (ty - fy2) * 0.7), "=", hsl(45, 20, 80), 27.5);  // Armreif
+        const tx = rx + (hx - 3.4 - rx) * d + (fx + (45.4 - fx) / KB - rx) * ch, ty = ry + (hy + 4.6 - ry) * d + (GY - 32 / KB - ry) * ch;
+        const [ex, ey] = elbow(fx + 1.6 + sway + ln, sh + 1.4, tx + 0.6, ty + 0.6, 8.5, 8, 1);
+        cap(fx + 1.6 + sway + ln, sh + 1.4, ex, ey, 1.4, 1.1, SKIN, 9); cap(ex, ey, tx + 0.6, ty + 0.6, 1.1, 0.9, SKIN, 9);
+        const [fx2, fy2] = elbow(fx - 2 + sway + ln, sh + 1.2, tx + 0.4, ty + 0.2, 8.5, 8, 1);
+        cap(fx - 2 + sway + ln, sh + 1.2, fx2, fy2, 1.4, 1.1, SKIN, 26); cap(fx2, fy2, tx + 0.4, ty + 0.2, 1.1, 0.9, SKIN, 27);
+        dot(fx2 + (tx - fx2) * 0.7, fy2 + (ty - fy2) * 0.7, "=", hsl(45, 20, 80), 27.5);  // Armreif
         cup(tx - 0.4 - d * 0.6, ty - 1.8 - d * 0.6, d * 0.9 - ch * 0.15, level("B"), 28);
-        if (tB) bubble(hx - 2, hy - 9, WORDS.B[Math.floor(tB[1] / 4) % 3], -1, clamp(Math.min(tB[0], 1 - tB[0]) * 8));
+        if (tB) bubble(PX(hx - 2), PY(hy - 6) - 3, WORDS.B[Math.floor(tB[1] / 4) % 3], -1, clamp(Math.min(tB[0], 1 - tB[0]) * 8));
+      }
+
+      // kleine Herzen schweben im Bogen von einem zum anderen
+      for (let i = 0; i < 6; i++) {
+        const ph = (T * 0.22 + i / 6) % 1, dir = i % 2 ? 1 : -1, u = dir > 0 ? ph : 1 - ph;
+        const x = 38.5 + u * 12, y = GY - 41 - Math.sin(u * Math.PI) * 7 + Math.sin(T * 3 + i) * 0.4;
+        const a = Math.sin(ph * Math.PI) * (0.4 + 0.6 * pull);
+        g.set(X(x), y, "♥", `hsla(${345 + i * 4},85%,70%,${a})`, 70);
       }
 
       // Anstoßen: "Cin cin!" und ein paar Funken zwischen den Bechern
       const cc = act("AB", "cheers");
       if (cc && cc[0] > 0.4) {
-        const k = clamp((cc[0] - 0.4) * 4), mx = X(44), my = GY - 45;
+        const k = clamp((cc[0] - 0.4) * 4), mx = X(44.3), my = GY - 40;
         const a = clamp(Math.min(k, (1 - cc[0]) * 6));
-        g.text(Math.round(mx - 4), my - 6, "Cin cin!", `rgba(255,214,120,${a})`, 90);
+        g.text(Math.round(mx - 4), my - 13, "Cin cin!", `rgba(255,214,120,${a})`, 90);
         for (let i = 0; i < 10; i++) {
           const ang = i / 10 * 6.28, rr = 2 + k * 5;
           g.set(mx + Math.cos(ang) * rr / 0.6, my + Math.sin(ang) * rr * 0.6, i % 3 ? "·" : "*", `rgba(255,236,170,${a * (1 - k * 0.6)})`, 90);
