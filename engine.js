@@ -55,3 +55,29 @@ const ASCII = {
     };
   },
 };
+
+// ===== Zeichen-Helfer für Formen =====
+// Gefüllte Ellipse: fn(dx, dy, x, y) bekommt normierte Koordinaten (-1..1)
+// und gibt [zeichen, farbe] zurück (oder null = Zelle leer lassen).
+ASCII.disc = (g, cx, cy, rx, ry, fn, depth = 0) => {
+  for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++)
+    for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+      const dx = (x - cx) / rx, dy = (y - cy) / ry;
+      if (dx * dx + dy * dy > 1) continue;
+      const o = fn(dx, dy, x, y); if (o) g.set(x, y, o[0], o[1], depth);
+    }
+};
+// Linie von (x0,y0) nach (x1,y1) mit festem Zeichen und fester Farbe
+ASCII.line = (g, x0, y0, x1, y1, ch, color, depth = 0) => {
+  const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 1.5) + 1;
+  for (let i = 0; i <= n; i++) g.set(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, ch, color, depth);
+};
+// Funkelnde Sterne im Hintergrund
+ASCII.stars = (g, t, count = 100, seed = 1) => {
+  for (let i = 0; i < count; i++) {
+    const x = ASCII.hash(i, 1, seed) * g.cols, y = ASCII.hash(i, 2, seed) * g.rows;
+    const tw = 0.5 + 0.5 * Math.sin(t * (1 + ASCII.hash(i, 3, seed) * 2) + i);
+    const big = ASCII.hash(i, 4, seed) > 0.85;
+    g.set(x, y, big && tw > 0.7 ? "*" : tw > 0.5 ? "·" : ".", `rgba(210,220,255,${0.25 + tw * 0.6})`, -20);
+  }
+};
