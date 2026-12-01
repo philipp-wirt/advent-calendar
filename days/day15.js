@@ -230,22 +230,22 @@
           }
         }
         // Kopf
-        const hc = add(headC, [0, -headTilt * 0.03, -headTilt * 0.05]);
+        const hc = add(headC, [0, -headTilt * 0.03, headTilt * 0.05]);
         const turn = (her ? 1 : -1) * look * 0.5;
         ellipsoid(pts, hc, [0.1, 0.12, 0.11], SKIN, { den: 2600 });
         if (her) {                                                             // lange blonde Haare, wehen im Fahrtwind
           const HAIR = { h: 44, s: 70, l: 66 };
-          ellipsoid(pts, add(hc, [0, 0.03, -0.02]), [0.115, 0.12, 0.12], HAIR, { den: 2600, keep: (p, dd) => dd[2] < 0.55 - turn * dd[0] || dd[1] > 0.5 });
+          ellipsoid(pts, add(hc, [0, 0.03, -0.02]), [0.115, 0.12, 0.12], HAIR, { den: 2600, keep: (p, dd) => dd[2] > -0.55 - turn * dd[0] || dd[1] > 0.5 });
           for (let s = 0; s < 7; s++) {
             const ox = (s - 3) * 0.035, sw = Math.sin(T * 3 + s) * 0.03;
-            const a = add(hc, [ox, 0.02, -0.08]), m = add(hc, [ox * 1.4 + sw, -0.22, -0.18 - 0.03 * s % 2]), e = add(hc, [ox * 1.6 + sw * 2, -0.42, -0.27]);
+            const a = add(hc, [ox, 0.02, 0.08]), m = add(hc, [ox * 1.4 + sw, -0.2, 0.2 + 0.03 * (s % 2)]), e = add(hc, [ox * 1.6 + sw * 2, -0.38, 0.32 + 0.04 * Math.sin(T * 4 + s)]);
             tube(pts, a, m, 0.035, 0.032, HAIR, { dens: 40 }); tube(pts, m, e, 0.032, 0.015, { h: 42, s: 65, l: 60 }, { dens: 40 });
           }
         } else {                                                               // dunkelblaue NY-Kappe
           const CAP = { h: 222, s: 45, l: 18 };
           ellipsoid(pts, add(hc, [0, 0.05, 0]), [0.112, 0.08, 0.12], CAP, { den: 3000, keep: (p, dd) => dd[1] > -0.1 });
-          ellipsoid(pts, add(hc, [turn * 0.08, 0.03, 0.15]), [0.08, 0.012, 0.08], CAP, { den: 3500 });
-          ellipsoid(pts, add(hc, [0, -0.02, -0.07]), [0.1, 0.06, 0.06], { h: 25, s: 30, l: 22 }, { den: 2000 });   // kurze Haare hinten
+          ellipsoid(pts, add(hc, [turn * 0.08, 0.03, -0.15]), [0.08, 0.012, 0.08], CAP, { den: 3500 });
+          ellipsoid(pts, add(hc, [0, -0.02, 0.07]), [0.1, 0.06, 0.06], { h: 25, s: 30, l: 22 }, { den: 2000 });   // kurze Haare hinten
         }
       };
       rider(-0.62, zr + drift, "her"); rider(0.62, zr - drift, "him");
