@@ -92,19 +92,22 @@
         return [u * 0.92, v * 0.92 + 0.05];
       };
       // Pirouetten: [Mitte, Dauer]
-      const SPINS = [[[7, 1.8], [19.5, 2.2], [28, 1.6]], [[11.5, 2], [23.5, 1.8], [3, 1.5]]];
+      const SPINS = [[[7, 4], [21, 4]], [[13.5, 4], [27.5, 4]]];
       const spinK = (k, tt) => Math.max(...SPINS[k].map(([c, d]) => { const x = Math.abs(((tt - c) % LOOP + LOOP * 1.5) % LOOP - LOOP / 2); return x < d / 2 ? Math.sin((1 - x / (d / 2)) * Math.PI / 2) : 0; }));
       // Kufenspuren der letzten Sekunden
       for (const k of [0, 1]) for (let i = 1; i < 90; i++) {
         const tt = t - i * 0.05, [u, v] = path(tt, k), [x, y] = toScreen(u, v), a = 1 - i / 90;
         g.set(x, y + 0.5, i % 3 ? "~" : "-", `rgba(235,248,255,${0.75 * a})`, -30 + a);
-        if (spinK(k, tt) > 0.3) for (let j = 0; j < 3; j++) { const ang = tt * 9 + j * 2.1; g.set(x + Math.cos(ang) * 3, y + 0.5 + Math.sin(ang) * 0.8, "·", `rgba(235,248,255,${0.6 * a})`, -30); }
+        if (spinK(k, tt) > 0.3) for (let j = 0; j < 3; j++) { const ang = tt * 2.4 + j * 2.1; g.set(x + Math.cos(ang) * 3, y + 0.5 + Math.sin(ang) * 0.8, "·", `rgba(235,248,255,${0.6 * a})`, -30); }
       }
+      // Blickrichtung: Bewegungsrichtung, beim Drehen gemächlicher Seitenwechsel; über 0,8 s gemittelt, damit nichts flackert
+      const rawDir = (k, tt) => {
+        if (spinK(k, tt) > 0.35) return Math.sin(tt * 2.4 + k * 1.3) > 0 ? 1 : -1;
+        return path(tt + 0.5, k)[0] >= path(tt - 0.5, k)[0] ? 1 : -1;
+      };
       const pose = k => {
-        const p = path(t, k), q = path(t + 0.05, k), sk = spinK(k, t);
-        let d = q[0] >= p[0] ? 1 : -1;
-        if (sk > 0.2) d = Math.sin(T * (10 + 8 * sk) + k) > 0 ? 1 : -1;            // Drehung: Seite wechselt schnell
-        return [p, d, sk];
+        let sum = 0; for (let i = 0; i < 13; i++) sum += rawDir(k, t - i * 0.06);
+        return [path(t, k), sum > 0 ? 1 : -1, spinK(k, t)];
       };
       const [A, dirA, spA] = pose(0), [B, dirB, spB] = pose(1);
       const fadeP = 1;
