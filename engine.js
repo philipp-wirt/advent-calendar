@@ -45,11 +45,16 @@ const ASCII = {
         ctx.clearRect(0, 0, grid.cols * cw, grid.rows * chH);
         ctx.font = `bold ${fs}px ui-monospace, "SF Mono", Menlo, monospace`;
         ctx.textBaseline = "top";
-        for (let y = 0; y < grid.rows; y++) for (let x = 0; x < grid.cols; x++) {
-          const i = y * grid.cols + x, c = grid.ch[i];
-          if (c === " " || !grid.col[i]) continue;
-          ctx.fillStyle = grid.col[i];
-          ctx.fillText(c, x * cw, y * chH);
+        // nach Farbe gruppieren: die Farbe wechseln ist teurer als ein Zeichen zu zeichnen
+        const groups = new Map();
+        for (let i = 0; i < grid.ch.length; i++) {
+          if (grid.ch[i] === " " || !grid.col[i]) continue;
+          let a = groups.get(grid.col[i]); if (!a) groups.set(grid.col[i], a = []);
+          a.push(i);
+        }
+        for (const [color, idx] of groups) {
+          ctx.fillStyle = color;
+          for (const i of idx) ctx.fillText(grid.ch[i], (i % grid.cols) * cw, Math.floor(i / grid.cols) * chH);
         }
       },
     };
