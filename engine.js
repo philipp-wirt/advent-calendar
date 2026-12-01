@@ -220,3 +220,16 @@ ASCII.P2 = (g, { ramp = ".:-=+*#%@", light = [0.55, -0.45, 0.7] } = {}) => {
   };
   return { cap, ell, elbow, X };
 };
+
+// ===== Abwechslung bei den Zeichen =====
+// Zeichen mit ungefähr gleicher Helligkeit: ein Tag mit "vary: true" bekommt pro Zelle zufällig
+// (aber fest) eines davon, damit Flächen nicht so gleichförmig aussehen.
+ASCII.VARY = {
+  ".": ".,`.", ":": ":;:", "-": "-~-", "=": "=≈=", "+": "+×+", "*": "*x*",
+  "#": "#H8#", "%": "%&%", "@": "@B@W",
+};
+ASCII.applyVary = grid => {
+  if (!grid.vseed) { grid.vseed = new Uint8Array(grid.ch.length); for (let i = 0; i < grid.vseed.length; i++) grid.vseed[i] = Math.floor(ASCII.hash(i, 7, 77) * 255); }
+  const V = ASCII.VARY, ch = grid.ch, s = grid.vseed;
+  for (let i = 0; i < ch.length; i++) { const a = V[ch[i]]; if (a) ch[i] = a[s[i] % a.length]; }
+};

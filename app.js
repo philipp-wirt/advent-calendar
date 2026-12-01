@@ -103,6 +103,7 @@ function show(def, n) {
     if (!current) return;
     grid.clear();
     def.frame(grid, (now - current.start) / 1000);
+    if (def.vary) ASCII.applyVary(grid);
     renderer.draw(grid);
     raf = requestAnimationFrame(loop);
   };

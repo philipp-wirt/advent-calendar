@@ -136,6 +136,7 @@
 
   registerDay(4, {
     cols: 150, rows: 88,
+    vary: true,
     caption: "Türchen 4",
     frame(g, T) {
       const { clamp, ease, stars } = ASCII;
