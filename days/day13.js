@@ -1,190 +1,225 @@
-// Türchen 13: Ein gelber Suzuki Jimny pflügt nachts durch ein verschneites Feld, wirbelt Schnee in alle
-// Richtungen und schreibt dabei "LOHNE" in den Schnee. Sterne, Mond und Tannen rund ums Feld.
+// Türchen 13: Ein gelber Suzuki Jimny (3D) pflügt nachts durch ein verschneites Feld, wirbelt Schnee auf und
+// schreibt "LOHNE" in den Schnee. Die Kamera folgt dem Auto, am Ende fährt sie hoch und zeigt das ganze Wort.
 (() => {
   const { hash } = ASCII;
-  const LOOP = 42;
+  const LOOP = 46;
   const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
   const lerp = (a, b, k) => a + (b - a) * k;
 
-  // ---------- Buchstaben als Fahrspuren (x nach rechts, y = 1 hinten / 0 vorne) ----------
-  const ell = (cx, cy, rx, ry, a0, n = 28) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + i / n * Math.PI * 2; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]; });
+  // ---------- Route: Buchstaben als Fahrspuren auf dem Boden (Welt: X rechts, Z nach vorne, Y oben) ----------
+  const ell = (cx, cy, rx, ry, a0, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + i / n * Math.PI * 2; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]; });
   const LET = {
-    L: [[[0, 1], [0, 0], [0.75, 0]]],
-    O: [ell(0.4, 0.5, 0.4, 0.5, Math.PI / 2)],
-    H: [[[0, 1], [0, 0]], [[0, 0.5], [0.8, 0.5]], [[0.8, 1], [0.8, 0]]],
-    N: [[[0, 0], [0, 1], [0.8, 0], [0.8, 1]]],
-    E: [[[0.8, 1], [0, 1], [0, 0], [0.8, 0]], [[0, 0.5], [0.6, 0.5]]],
+    L: [[[0, 1], [0, 0], [0.8, 0]]],
+    O: [ell(0.5, 0.5, 0.5, 0.5, Math.PI / 2)],
+    H: [[[0, 1], [0, 0]], [[0, 0.5], [1, 0.5]], [[1, 1], [1, 0]]],
+    N: [[[0, 0], [0, 1], [1, 0], [1, 1]]],
+    E: [[[1, 1], [0, 1], [0, 0], [1, 0]], [[0, 0.5], [0.75, 0.5]]],
   };
-  // Ebene: X in [-1, 1], Z = Tiefe (0 vorne, 1 hinten)
-  const LW = 0.32, GAP = 0.06, Z0 = 0.13, Z1 = 0.6;
-  const strokes = [];
-  [..."LOHNE"].forEach((c, i) => {
-    const x0 = -0.92 + i * (LW + GAP);
-    for (const st of LET[c]) strokes.push(st.map(([x, y]) => [x0 + x * LW, Z0 + y * (Z1 - Z0)]));
-  });
-  // ganze Route: Einfahrt, Striche (tief), Verbindungen (flach), Ausfahrt
-  const route = [];                                                     // [X, Z, deep]
-  const push = (p, deep) => { const last = route[route.length - 1]; if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > 1e-4) route.push([p[0], p[1], deep]); };
-  push([-1.6, 0.75], 0);
-  for (const st of strokes) { push(st[0], 0); st.forEach(p => push(p, 1)); }
-  push([1.1, 0.12], 0); push([1.7, 0.4], 0);
-  // fein abtasten, Bogenlänge
+  const LW = 5, LH = 7, GAP = 1.8, X0 = -(5 * LW + 4 * GAP) / 2;
+  const route = [];
+  const push = (x, z, deep) => { const l = route[route.length - 1]; if (!l || Math.hypot(x - l[0], z - l[1]) > 1e-3) route.push([x, z, deep]); };
+  push(-34, -9, 0);
+  [..."LOHNE"].forEach((c, i) => LET[c].forEach(st => {
+    const P = st.map(([u, v]) => [X0 + i * (LW + GAP) + u * LW, LH / 2 - v * LH]);
+    push(P[0][0], P[0][1], 0); P.forEach(([x, z]) => push(x, z, 1));
+  }));
+  push(26, 8, 0); push(40, 4, 0);
+  // fein abtasten (alle 5 cm) mit Bogenlänge
   const S = [];
   for (let i = 1; i < route.length; i++) {
-    const [ax, az] = route[i - 1], [bx, bz, deep] = route[i], n = Math.max(2, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.004));
-    for (let k = i === 1 ? 0 : 1; k <= n; k++) S.push({ X: lerp(ax, bx, k / n), Z: lerp(az, bz, k / n), deep: k === 0 ? 0 : deep });
+    const [ax, az] = route[i - 1], [bx, bz, deep] = route[i], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.05));
+    for (let k = i === 1 ? 0 : 1; k <= n; k++) S.push({ x: lerp(ax, bx, k / n), z: lerp(az, bz, k / n), deep: k === 0 ? 0 : deep });
   }
-  let acc = 0; S.forEach((p, i) => { if (i) acc += Math.hypot(p.X - S[i - 1].X, (p.Z - S[i - 1].Z) * 1.6); p.s = acc; });
-  const TOTAL = acc, T0 = 1.5, T1 = 33;
-  const at = s => { let lo = 0, hi = S.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m].s < s) lo = m; else hi = m; } return lo; };
+  let acc = 0; S.forEach((p, i) => { if (i) acc += Math.hypot(p.x - S[i - 1].x, p.z - S[i - 1].z); p.s = acc; });
+  const TOTAL = acc;
+  const idxAt = s => { let lo = 0, hi = S.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m].s < s) lo = m; else hi = m; } return lo; };
+  const posAt = s => S[idxAt(Math.max(0, Math.min(TOTAL, s)))];
+  // geglättete Fahrtrichtung (über ±1,3 m), damit das Auto in Kurven sauber einlenkt
+  const headAt = s => { const a = posAt(s - 1.3), b = posAt(s + 1.3); return Math.atan2(b.z - a.z, b.x - a.x); };
+
+  // ---------- Spur-Raster: bei welcher Bogenlänge wurde eine Bodenstelle gepflügt ----------
+  const GX0 = -30, GZ0 = -14, RES = 0.1, GW = 600, GH = 280;
+  const IN = new Float32Array(GW * GH).fill(1e9), OUT = new Float32Array(GW * GH).fill(1e9);
+  for (let i = 0; i < S.length; i += 2) {
+    const p = S[i]; if (!p.deep) continue;
+    const ci = Math.round((p.x - GX0) / RES), cj = Math.round((p.z - GZ0) / RES);
+    for (let dj = -15; dj <= 15; dj++) for (let di = -15; di <= 15; di++) {
+      const d = Math.hypot(di, dj) * RES; if (d > 1.45) continue;
+      const k = (cj + dj) * GW + ci + di; if (k < 0 || k >= IN.length) continue;
+      if (d < 0.88) IN[k] = Math.min(IN[k], p.s); else OUT[k] = Math.min(OUT[k], p.s);
+    }
+  }
+
+  // ---------- 3D-Modell des Jimny (lokal: x vorne, y oben, z seitlich; Maße in Metern) ----------
+  const { box, tube, ellipsoid } = ASCII.S3;
+  const LIME = { h: 68, s: 88, l: 55 }, BLACK = { h: 220, s: 8, l: 13 }, GLASS = { h: 210, s: 40, l: 22, glass: 1 }, GREY = { h: 220, s: 6, l: 48 };
+  const BODY = [], WHEEL = [];
+  const D = 26;
+  box(BODY, [0, 0.78, 0], [1.76, 0.32, 0.8], (u, v, p) => (Math.abs(p[0] - 0.25) < 0.02 && Math.abs(p[2]) > 0.79 ? BLACK : LIME), { dens: D });
+  box(BODY, [-0.42, 1.38, 0], [1.3, 0.28, 0.77], (u, v, p) => {
+    const side = Math.abs(p[2]) > 0.765, front = p[0] > 0.87, back = p[0] < -1.71;
+    if (side && p[1] > 1.18 && p[1] < 1.6 && ((p[0] > -1.6 && p[0] < -0.45) || (p[0] > -0.3 && p[0] < 0.75))) return GLASS;
+    if (front && p[1] > 1.16 && p[1] < 1.62 && Math.abs(p[2]) < 0.7) return GLASS;
+    if (back && p[1] > 1.2 && p[1] < 1.58 && Math.abs(p[2]) < 0.6) return GLASS;
+    return LIME;
+  }, { dens: D });
+  box(BODY, [-0.42, 1.69, 0], [1.31, 0.03, 0.78], BLACK, { dens: D });                         // schwarzes Dach
+  box(BODY, [1.32, 1.12, 0], [0.45, 0.03, 0.78], LIME, { dens: D });                           // Motorhaube
+  for (const z of [-0.62, 0.62]) tube(BODY, [-1.6, 1.84, z], [0.7, 1.84, z], 0.025, 0.025, GREY, { dens: 22 });   // Dachträger
+  for (const x of [-1.4, -0.5, 0.4]) tube(BODY, [x, 1.84, -0.62], [x, 1.84, 0.62], 0.02, 0.02, GREY, { dens: 22 });
+  for (const x of [-1.5, 0.6]) for (const z of [-0.62, 0.62]) tube(BODY, [x, 1.72, z], [x, 1.84, z], 0.025, 0.025, GREY, { dens: 22 });
+  box(BODY, [1.86, 0.5, 0], [0.1, 0.13, 0.82], BLACK, { dens: D }); box(BODY, [-1.86, 0.5, 0], [0.1, 0.13, 0.82], BLACK, { dens: D });   // Stoßfänger
+  box(BODY, [1.77, 0.86, 0], [0.02, 0.16, 0.42], (u, v, p) => (Math.abs(p[1] - 0.86) < 0.12 && Math.round(p[2] * 12) % 2 === 0 ? { h: 220, s: 6, l: 30 } : BLACK), { dens: D });   // Kühlergrill
+  for (const z of [-0.58, 0.58]) ellipsoid(BODY, [1.78, 0.88, z], [0.03, 0.12, 0.12], { h: 52, s: 100, l: 92, emit: 1 }, { den: 4000 });   // runde Scheinwerfer
+  for (const z of [-0.7, 0.7]) box(BODY, [-1.78, 0.78, z], [0.02, 0.12, 0.05], { h: 2, s: 95, l: 55, emit: 1 }, { dens: 40 });          // Rücklichter
+  for (const wx of [-1.18, 1.18]) for (const z of [-0.82, 0.82]) for (let k = 0; k <= 16; k++) {                                  // Kotflügelverbreiterungen
+    const a0 = Math.PI * k / 16, a1 = Math.PI * (k + 1) / 16;
+    tube(BODY, [wx + Math.cos(a0) * 0.5, 0.4 + Math.sin(a0) * 0.5, z], [wx + Math.cos(a1) * 0.5, 0.4 + Math.sin(a1) * 0.5, z], 0.06, 0.06, BLACK, { dens: 30 });
+  }
+  tube(BODY, [-1.96, 1.0, 0], [-2.2, 1.0, 0], 0.37, 0.37, BLACK, { dens: 28 });                 // Reserverad
+  ellipsoid(BODY, [-2.2, 1.0, 0], [0.02, 0.36, 0.36], { h: 220, s: 6, l: 20 }, { den: 2500 });
+  // Rad: Lauffläche + Felge (lokal um die Radmitte, Achse = z)
+  tube(WHEEL, [0, 0, -0.13], [0, 0, 0.13], 0.38, 0.38, BLACK, { dens: 30 });
+  for (const zz of [-0.13, 0.13]) { const pts = []; ellipsoid(pts, [0, 0, zz], [0.37, 0.37, 0.015], BLACK, { den: 2500 }); pts.forEach(q => { const r = Math.hypot(q.p[0], q.p[1]), a = Math.atan2(q.p[1], q.p[0]); if (r < 0.24) q.c = (Math.sin(a * 6) > 0.1 || r < 0.06) ? GREY : { h: 220, s: 6, l: 10 }; WHEEL.push(q); }); }
+  const WHEELS = [[1.18, 0.38, 0.74], [1.18, 0.38, -0.74], [-1.18, 0.38, 0.74], [-1.18, 0.38, -0.74]];
 
   registerDay(13, {
     cols: 160, rows: 90, vary: true,
     caption: "Türchen 13",
     frame(g, T) {
-      const { clamp } = ASCII, { hsl } = ASCII.S3;
-      const W = g.cols, R = g.rows, t = T % LOOP, HOR = 30;
-      const proj = (X, Z) => { const s = 1 / (1 + Z * 0.45); return [W / 2 + X * 72 * s, HOR + 4 + 56 * (1 - Z)]; };
+      const { clamp } = ASCII, { hsl, camera, light, nrm } = ASCII.S3;
+      const W = g.cols, R = g.rows, t = T % LOOP;
+      const T0 = 3, T1 = 36;
       const sAt = tt => clamp((tt - T0) / (T1 - T0)) * TOTAL;
-      const idx = at(sAt(t)), car = S[idx];
-      const [cxs, cys] = proj(car.X, car.Z);
-      // Blickrichtung (über ein kurzes Fenster gemittelt, damit nichts flackert)
-      let hx = 0; for (let i = 1; i <= 10; i++) { const a = S[at(sAt(t - i * 0.08))], b = S[at(sAt(t + i * 0.08))]; hx += proj(b.X, b.Z)[0] - proj(a.X, a.Z)[0]; }
-      const face = hx >= 0 ? 1 : -1;
-      const nb = S[at(sAt(t + 0.25))], pb = proj(nb.X, nb.Z), hdx = pb[0] - cxs, hdy = pb[1] - cys, hl = Math.hypot(hdx, hdy) || 1;
-      const moving = t > T0 - 0.5 && t < T1 + 0.5;
-      const glow = smooth(33.5, 35.5, t) * (1 - smooth(38.5, 40.5, t));
-      const trackFade = 1 - smooth(38.5, 41.5, t);
+      const sNow = sAt(t), car = posAt(sNow), hd = headAt(sNow);
+      const glow = smooth(37.5, 39.5, t) * (1 - smooth(42.5, 44, t));
+      const cover = smooth(42.5, 45.5, t);                                   // frischer Schnee deckt alles zu
+      const plowing = car.deep && t > T0 && t < T1;
 
-      // ---------- Himmel ----------
-      for (let y = 0; y < HOR; y++) for (let x = 0; x < W; x++) {
-        const n = hash(x, y, 2), mw = Math.exp(-(((y - 6 - x * 0.12) ** 2) / 30));    // Milchstraße
-        if (n > 0.985) { const tw = 0.5 + 0.5 * Math.sin(T * (1 + n * 3) + x); g.set(x, y, tw > 0.8 ? "*" : "·", `rgba(225,232,255,${0.35 + tw * 0.6})`, -100); }
-        else if (n < 0.05 + mw * 0.25) g.set(x, y, n < 0.02 ? ":" : ".", hsl(235 + mw * 30, 40, 14 + y / HOR * 10 + mw * 22), -110);
+      // ---------- Kamera: folgt dem Auto, am Anfang/Ende weit oben über dem ganzen Wort ----------
+      let ax = 0, az = 0, n = 0; for (let k = -6; k <= 6; k++) { const p = posAt(sAt(t + k * 0.25)); ax += p.x; az += p.z; n++; }
+      ax /= n; az /= n;
+      const W1 = clamp(1 - smooth(T0 - 1, T0 + 2.5, t) + smooth(T1 - 1, T1 + 2.5, t));
+      const yaw = lerp(0.32 * Math.sin(T * 0.11) + 0.12, 0, W1), pitch = lerp(0.44, 1.0, W1), dist = lerp(9.5, 27, W1), F = 112, cyS = R * lerp(0.52, 0.5, W1);
+      const at = [lerp(ax, 0, W1), lerp(0.9, 0, W1), lerp(az, 0.5, W1)];
+      const cam = camera({ yaw, pitch, dist, F, cx: W / 2, cy: cyS, at });
+      const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const toWorld = (X, Y, Z) => { const y = Y * cp + Z * sp, Z1 = -Y * sp + Z * cp; return [X * cyw + Z1 * syw, y, -X * syw + Z1 * cyw]; };
+      const camPos = (() => { const v = toWorld(0, 0, dist); return [v[0] + at[0], v[1] + at[1], v[2] + at[2]]; })();
+      const Lc = cam.rotN(nrm([-0.5, 0.75, 0.45]));                         // Mondlicht
+      const ch = Math.cos(hd), sh = Math.sin(hd), carOn = t > T0 - 0.2 && t < T1 + 0.2;
+
+      // ---------- Himmel: Sterne, Milchstraße, Mond (als Richtungen) ----------
+      const skyDir = d => { const v = cam.rotN(d); if (v[2] > -0.05) return null; return [W / 2 + F * v[0] / -v[2], cyS - F * v[1] / -v[2] * 0.6]; };
+      for (let i = 0; i < 700; i++) {
+        const a = hash(i, 1, 2) * Math.PI * 2, e = Math.asin(hash(i, 2, 2) * 0.95) * 0.9 + 0.02;
+        const q = skyDir([Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)]); if (!q) continue;
+        const tw = 0.5 + 0.5 * Math.sin(T * (1 + hash(i, 3, 2) * 3) + i), mw = i > 520;
+        g.set(q[0], q[1], mw ? "." : tw > 0.8 ? "*" : "·", mw ? hsl(250, 40, 30 + tw * 15) : `rgba(225,232,255,${0.35 + tw * 0.6})`, -1e6 + 1);
       }
-      ASCII.disc(g, 128, 8, 4, 2.6, (dx, dy) => [Math.hypot(dx - 0.45, dy + 0.1) < 0.7 ? null : "@", hsl(50, 60, 85)], -95);
-      for (let i = 0; i < 40; i++) { const a = hash(i, 1, 3) * 6.28, r = 5 + hash(i, 2, 3) * 4; g.set(128 + Math.cos(a) * r / 0.6, 8 + Math.sin(a) * r * 0.6, "·", "rgba(255,250,210,.25)", -96); }
-      // Sternschnuppe
-      const sp = ((T + 6) % 15) / 1.2;
-      if (sp < 1) for (let k = 0; k < 12; k++) { const q = sp - k * 0.02; g.set(30 + q * 60, 3 + q * 12, k ? "·" : "*", `rgba(255,255,255,${1 - k / 12})`, -90); }
+      const mo = skyDir(nrm([-0.6, 0.42, -0.68]));
+      if (mo) { ASCII.disc(g, mo[0], mo[1], 3.4, 2.2, (dx, dy) => [Math.hypot(dx - 0.45, dy + 0.1) < 0.7 ? null : "@", hsl(50, 60, 86)], -1e6 + 3); for (let i = 0; i < 30; i++) { const a = hash(i, 1, 3) * 6.28, r = 4 + hash(i, 2, 3) * 3; g.set(mo[0] + Math.cos(a) * r / 0.6, mo[1] + Math.sin(a) * r * 0.6, "·", "rgba(255,250,210,.25)", -1e6 + 2); } }
 
-      // ---------- Tannen ringsum ----------
-      const fir = (cx, base, h, z, light = 0) => {
-        for (let r = 0; r <= h; r++) {
-          const w = r * 0.42 * (0.7 + 0.3 * ((r % 3) / 3));
+      // ---------- Boden: Schnee, Spur, Scheinwerferlicht, Schatten (pro Zelle per Strahl) ----------
+      for (let y = 0; y < R; y++) for (let x = 0; x < W; x++) {
+        const dir = toWorld((x - W / 2) / F, (cyS - y) / (0.6 * F), -1);
+        if (dir[1] > -0.004) continue;
+        const tt = -camPos[1] / dir[1], wx = camPos[0] + dir[0] * tt, wz = camPos[2] + dir[2] * tt;
+        if (tt > 160) continue;
+        const fog = clamp((tt - 30) / 90);
+        const qx = Math.floor(wx / 0.22), qz = Math.floor(wz / 0.35), n = hash(qx, qz, 12);
+        let ch_ = n > 0.72 ? "+" : n > 0.38 ? ":" : "-", l = 60 - fog * 34 + (n - 0.5) * 6, hh = 214, ss = 28;
+        const gi = Math.round((wx - GX0) / RES), gj = Math.round((wz - GZ0) / RES);
+        if (gi >= 0 && gj >= 0 && gi < GW && gj < GH && cover < 1) {
+          const k = gj * GW + gi;
+          if (IN[k] <= sNow) {
+            const tread = Math.sin(wx * 9) * Math.sin(wz * 9) > 0.2;
+            ch_ = tread ? "=" : "-";
+            if (glow > 0) { hh = 44; ss = 95; l = 30 + glow * (32 + 8 * Math.sin(T * 3 + wx)); }
+            else { hh = 218; ss = 38; l = 30 + (n - 0.5) * 6; }
+            l = lerp(l, 60, cover);
+          } else if (OUT[k] <= sNow) {
+            ch_ = n > 0.5 ? "@" : "%"; l = lerp(glow > 0 ? 70 + glow * 18 : 86, 62, cover); if (glow > 0) { hh = 48; ss = 80 * glow; }
+          }
+        }
+        if (carOn) {                                                         // Scheinwerferkegel und Schatten
+          const dx = wx - car.x, dz = wz - car.z, f = dx * ch + dz * sh, sd = -dx * sh + dz * ch;
+          const wdt = 0.6 + (f - 1.9) * 0.36;
+          if (f > 1.9 && f < 22 && Math.abs(sd) < wdt) { const k = (1 - f / 22) * clamp(1 - Math.abs(sd) / wdt); l += k * 30; ss = lerp(ss, 12, k); }
+          if (Math.abs(f + 0.2) < 2.1 && Math.abs(sd) < 1.0) l *= 0.45;
+        }
+        const spark = hash(qx, qz, Math.floor(T * 2)) > 0.996;
+        g.set(x, y, spark ? "*" : ch_, spark ? "#ffffff" : hsl(hh, ss, clamp(l, 0, 100)), -tt);
+      }
+
+      // ---------- Tannen ringsum (Billboards mit echter Tiefe) ----------
+      const fir = (x, z, h) => {
+        const b = cam.project([x, 0, z]), tp = cam.project([x, h, z]); if (!b || !tp) return;
+        const rows = b[1] - tp[1]; if (rows < 1) return;
+        const wcols = (h * 0.38) * F / -b[2], fogT = clamp((-b[2] - 30) / 80);
+        for (let r = 0; r <= rows; r++) {
+          const u = r / rows, w = wcols * u * (0.72 + 0.28 * ((u * 7) % 1));
           for (let k = -Math.floor(w); k <= Math.floor(w); k++) {
-            const snow = (r % 3 === 0 && Math.abs(k) > w - 2.5) || hash(cx + k, r, 8) > 0.9;
-            g.set(cx + k, base - h + r, snow ? "^" : k < 0 ? "/" : k > 0 ? "\\" : "|", snow ? hsl(210, 30, 88) : hsl(150, 40, 20 + light * 6 + (k < 0 ? 7 : 0)), z);
+            const snow = (((u * 7) % 1) < 0.18 && Math.abs(k) > w * 0.35) || hash(Math.round(x * 10) + k, r, 8) > 0.92;
+            g.set(tp[0] + k, tp[1] + r, snow ? "^" : k < 0 ? "/" : k > 0 ? "\\" : "|", snow ? hsl(210, 25, 86 - fogT * 40) : hsl(150, 38, (k < 0 ? 26 : 19) - fogT * 10), b[2] + 0.5);
           }
         }
-        g.set(cx, base + 1, "|", hsl(25, 40, 22), z);
+        g.set(b[0], b[1], "|", hsl(25, 40, 25), b[2] + 0.5);
       };
-      for (let i = 0; i < 46; i++) {                                       // Waldrand am Horizont
-        const x = (i + hash(i, 1, 40) * 0.8) * (W / 46), h = 6 + Math.round(hash(i, 2, 40) * 7);
-        fir(Math.round(x), HOR + 2 + Math.round(hash(i, 3, 40) * 2), h, -60 + hash(i, 4, 40));
-      }
-      for (let y = HOR - 3; y < HOR + 4; y++) for (let x = 0; x < W; x++) if (hash(x, y, 41) > 0.5) g.set(x, y, hash(x, y, 42) > 0.5 ? "#" : "%", hsl(155, 30, 9), -70);
-      fir(5, 50, 22, 20, 1); fir(15, 44, 14, 19); fir(155, 52, 24, 20, 1); fir(145, 45, 13, 19); fir(4, 88, 16, 50, 1); fir(156, 89, 17, 50, 1);
-
-      // ---------- verschneites Feld mit Scheinwerferkegel ----------
-      const lightAt = (x, y) => {
-        if (!moving) return 0;
-        const dx = x - (cxs + face * 6), dy = (y - cys + 1) * 1.8, d = Math.hypot(dx, dy);
-        if (d < 1 || d > 34) return 0;
-        const c = (dx * hdx + dy * 1.8 * hdy / 1.8) / (d * hl);
-        return clamp((c - 0.82) / 0.18) * (1 - d / 34);
-      };
-      for (let y = HOR + 1; y < R; y++) for (let x = 0; x < W; x++) {
-        const n = hash(x, y, 12), dep = (y - HOR) / (R - HOR), L = lightAt(x, y);
-        const spark = hash(x, y, Math.floor(T * 3)) > 0.995 - L * 0.03;
-        g.set(x, y, spark ? "*" : n > 0.7 ? "+" : n > 0.35 ? ":" : "-", spark ? "#ffffff" : hsl(212 - L * 160, 30 - L * 5, 56 + dep * 22 + L * 22), -50);
+      for (let i = 0; i < 90; i++) {
+        const a = i / 90 * Math.PI * 2 + hash(i, 1, 40) * 0.05, r = 1 + hash(i, 2, 40) * 0.35;
+        fir(Math.cos(a) * 36 * r, Math.sin(a) * 24 * r, 5 + hash(i, 3, 40) * 6);
       }
 
-      // ---------- Spur: tiefe Furche mit aufgeworfenem Schneewall ----------
-      const sNow = sAt(t);
-      for (let i = 0; i < S.length && S[i].s <= sNow; i += 3) {
-        const p = S[i]; if (!p.deep && p.X > -1.2 && p.X < 1.2) {           // flache Verbindungsspur
-          const [x, y] = proj(p.X, p.Z); if (i % 9 === 0) g.set(x, y, "·", `rgba(150,170,200,${0.5 * trackFade})`, -40);
-          continue;
-        }
-        if (!p.deep) continue;
-        const [x, y] = proj(p.X, p.Z), sc = 1 / (1 + p.Z * 0.6);
-        const rw = 2.4 * sc + 0.6, rh = 1.1 * sc + 0.3;
-        for (let dy = -Math.ceil(rh + 1); dy <= Math.ceil(rh + 1); dy++) for (let dx = -Math.ceil(rw + 1.6); dx <= Math.ceil(rw + 1.6); dx++) {
-          const e = Math.hypot(dx / (rw + 1.4), dy / (rh + 0.9));
-          if (e > 1) continue;
-          const inner = Math.hypot(dx / rw, dy / rh) < 0.85;
-          const gl = glow * (0.6 + 0.4 * Math.sin(T * 3 + i * 0.05));
-          if (inner) g.set(x + dx, y + dy, hash(x + dx, y + dy, 13) > 0.5 ? "=" : "-", gl > 0 ? hsl(45, 95, 30 + gl * 35) : hsl(218, 35, 28 + 10 * (1 - trackFade) + 30 * (1 - trackFade)), -30 + (1 - trackFade) * -40);
-          else g.set(x + dx, y + dy, hash(x + dx, y + dy, 14) > 0.5 ? "@" : "%", gl > 0 ? hsl(48, 90, 60 + gl * 30) : hsl(210, 25, 90), -31 + (1 - trackFade) * -40);
-        }
-      }
-
-      // ---------- Schneefontänen ----------
-      const plowing = s => S[at(s)].deep && s < TOTAL;
-      for (let i = 0; i < 420; i++) {
-        const life = 0.7 + hash(i, 1, 60) * 0.7, age = ((T * 1.0 + hash(i, 2, 60) * 7) % life);
-        const tb = t - age; if (tb < T0 || tb > T1) continue;
-        const sb = sAt(tb); if (!plowing(sb) && hash(i, 3, 60) > 0.25) continue;
-        const pb2 = S[at(sb)], [bx, by] = proj(pb2.X, pb2.Z), nx = S[at(sb + 0.02)], [qx, qy] = proj(nx.X, nx.Z);
-        const vx0 = qx - bx, vy0 = qy - by, vl = Math.hypot(vx0, vy0) || 1;
-        const side = hash(i, 4, 60) > 0.5 ? 1 : -1, kind = hash(i, 5, 60);
-        // nach hinten, zur Seite und nach oben
-        const back = 10 + hash(i, 6, 60) * 14, lat = (kind > 0.55 ? 14 : 5) * hash(i, 7, 60) * side;
-        const vx = -vx0 / vl * back + (-vy0 / vl) * lat / 0.6, vy = -vy0 / vl * back * 0.5 + (vx0 / vl) * lat * 0.3 - (12 + hash(i, 8, 60) * 14);
-        const x = bx - vx0 / vl * 8 + vx * age, y = by - 1 + vy * age + 22 * age * age;
-        if (y > by + 1) continue;
-        const a = 1 - age / life;
-        g.set(x, y, a > 0.7 ? "@" : a > 0.4 ? "*" : hash(i, 9, 60) > 0.5 ? "°" : "·", `rgba(240,248,255,${0.25 + a * 0.75})`, 40 + a);
-      }
-
-      // ---------- Suzuki Jimny (Seitenansicht, kinetic yellow, schwarzes Dach) ----------
-      if (moving) {
-        const sc = 1.75 / (1 + car.Z * 0.5), bounce = Math.abs(Math.sin(T * 9)) * 0.3 * car.deep;
-        const U = cxs * 0.6, base = cys + 1 - bounce;
-        const LIME = l => hsl(68, 88, l), BLK = l => hsl(220, 8, l);
-        const shape = (lx, ly) => {
-          for (const wx of [-3.1, 3.1]) {                                                      // Räder
-            const dx = lx - wx, dy = ly + 1.2, d = Math.hypot(dx, dy);
-            if (d < 1.6) { const a = Math.atan2(dy, dx) - T * 9 * face; return d < 0.45 ? ["●", BLK(55)] : d < 0.95 ? [Math.sin(a * 5) > 0.2 ? "█" : "▒", BLK(Math.sin(a * 5) > 0.2 ? 34 : 18)] : ["█", BLK(8 + (Math.sin(a * 8) > 0.6 ? 7 : 0))]; }
-            const fd = Math.hypot(dx / 2.15, (ly + 1.1) / 2.15);
-            if (ly < -1.1 && fd < 1 && fd > 0.76) return ["█", BLK(16)];                      // Kotflügelverbreiterung
-          }
-          if (Math.hypot((lx + 5.75) / 0.55, (ly + 3.4) / 1.5) < 1) return ["█", BLK(12)];      // Reserverad
-          if (Math.hypot((lx - 5.05) / 0.45, (ly + 3.0) / 0.45) < 1) return ["●", "#fffbe0"];   // Scheinwerfer
-          if (Math.abs(lx + 5.1) < 0.3 && Math.abs(ly + 2.3) < 0.5) return ["▮", "#ff3b30"];    // Rücklicht
-          if (Math.abs(lx) > 4.85 && Math.abs(lx) < 5.5 && ly > -2.5 && ly < -1.1) return ["█", BLK(18)];   // Stoßfänger
-          if (ly > -7.4 && ly < -6.9 && lx > -4.2 && lx < 3.0) return [Math.abs(((lx + 4.2) % 2.4)) < 0.5 ? "┬" : "─", BLK(40)];   // Dachträger
-          if (ly >= -6.9 && ly < -6.2 && lx > -4.7 && lx < 3.6 + (ly + 6.2) * 0.25) return ["█", BLK(14)];   // schwarzes Dach
-          if (ly >= -6.2 && ly < -3.4 && lx > -4.7 && lx < 3.6 + (ly + 3.4) * 0.25) {          // Kabine
-            const win = ly > -5.8 && ly < -3.9 && ((lx > -4.2 && lx < -1.3) || (lx > -0.8 && lx < 3.0 + (ly + 3.9) * 0.25));
-            if (win) return ["▒", hsl(212, 45, 22 + (lx + ly * 0.6 > 0.5 && lx + ly * 0.6 < 1.2 ? 30 : 0))];
-            return ["▓", LIME(60 + (ly < -5.8 ? 8 : 0))];
-          }
-          if (ly >= -3.9 && ly < -3.4 && lx > 3 && lx < 5) return ["▓", LIME(64)];                // Motorhaube
-          if (ly >= -3.4 && ly < -1.1 && lx > -5 && lx < 5) {                                   // Karosserie unten
-            if (Math.abs(lx - 0.3) < 0.18 || (Math.abs(lx + 4.5) < 0.12)) return ["│", LIME(34)];
-            if (Math.abs(lx + 0.4) < 0.4 && Math.abs(ly + 3.0) < 0.2) return ["▬", BLK(25)];
-            return ["▓", LIME(54 + (ly < -2.9 ? 6 : 0) - (ly > -1.6 ? 12 : 0))];
-          }
-          return null;
+      // ---------- der Jimny ----------
+      if (carOn) {
+        const bounce = plowing ? Math.abs(Math.sin(T * 11)) * 0.035 + Math.sin(T * 7) * 0.015 : 0, roll = plowing ? Math.sin(T * 5) * 0.02 : 0;
+        const place = (lx, ly, lz) => [car.x + lx * ch - lz * sh, ly + bounce + lz * roll, car.z + lx * sh + lz * ch];
+        const turnN = v => [v[0] * ch - v[2] * sh, v[1], v[0] * sh + v[2] * ch];
+        const RAMP = ":-=+*%#@";
+        const draw = (p, n_, c) => {
+          const q = cam.project(p); if (!q) return;
+          const nc = cam.rotN(n_); if (nc[2] < -0.15) return;
+          let b, col;
+          if (c.emit) { b = 1; col = hsl(c.h, c.s, c.l); }
+          else if (c.glass) { const refl = Math.pow(clamp(nc[1] * 0.5 + 0.5), 4) * 0.6; b = 0.35 + refl; col = hsl(c.h, c.s, c.l + refl * 40); }
+          else { const dif = light(nc, Lc, false), rim = Math.pow(1 - Math.abs(nc[2]), 3) * 0.25; b = clamp(0.36 + dif * 0.66 + rim); col = hsl(c.h, c.s, Math.min(88, c.l * (0.6 + b * 0.62))); }
+          g.set(q[0], q[1], c.emit ? "●" : RAMP[Math.min(RAMP.length - 1, Math.floor(b * RAMP.length))], col, q[2] + 0.02);
         };
-        const x0 = Math.floor((U - 7 * sc) / 0.6), x1 = Math.ceil((U + 7 * sc) / 0.6), y0 = Math.floor(base - 7.6 * sc), y1 = Math.ceil(base + 0.6 * sc);
-        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-          const r = shape(face * (x * 0.6 - U) / sc, (y - base) / sc);
-          if (r) g.set(x, y, r[0], r[1], 60);
+        for (const pt of BODY) draw(place(pt.p[0], pt.p[1], pt.p[2]), turnN(pt.n), pt.c);
+        const spin = -sNow / 0.38, cs = Math.cos(spin), sn = Math.sin(spin);
+        for (const [wx, wy, wz] of WHEELS) for (const pt of WHEEL) {
+          const [px, py, pz] = pt.p, [nx, ny, nz] = pt.n;
+          draw(place(wx + px * cs - py * sn, wy + px * sn + py * cs, wz + pz), turnN([nx * cs - ny * sn, nx * sn + ny * cs, nz]), pt.c);
         }
-        // Lichtstrahl der Scheinwerfer in der Luft
-        for (let k = 2; k < 18; k++) g.set((U + face * (5.4 * sc + k * 0.9)) / 0.6, base - 3 * sc + k * 0.12, k % 2 ? "·" : "-", `rgba(255,250,215,${0.5 * (1 - k / 18)})`, 59);
+        for (let k = 0; k < 26; k++) { const q = cam.project(place(1.9 + k * 0.32, 0.88 - k * 0.025, (hash(k, 1, 7) - 0.5) * (0.4 + k * 0.08))); if (q) g.set(q[0], q[1], "·", `rgba(255,248,200,${0.45 * (1 - k / 26)})`, q[2]); }
       }
 
-      // ---------- leichter Schneefall ----------
-      for (let i = 0; i < 160; i++) {
-        const dens = i < 60 ? 1 : smooth(37, 39, t) * (1 - smooth(LOOP - 1, LOOP, t));
+      // ---------- Schneefontänen (3D-Partikel) ----------
+      for (let i = 0; i < 700; i++) {
+        const life = 0.55 + hash(i, 1, 60) * 0.8, age = (T + hash(i, 2, 60) * 9) % life, tb = t - age;
+        if (tb < T0 || tb > T1) continue;
+        const sb = sAt(tb), pb = posAt(sb); if (!pb.deep && hash(i, 3, 60) > 0.15) continue;
+        const h = headAt(sb), c = Math.cos(h), s = Math.sin(h);
+        const side = hash(i, 4, 60) > 0.5 ? 1 : -1, front = hash(i, 5, 60) > 0.6;
+        const ex = front ? 1.9 : -1.2 + (hash(i, 6, 60) - 0.5) * 0.6, ez = side * (front ? 0.5 + hash(i, 7, 60) * 0.4 : 0.85);
+        const ox = pb.x + ex * c - ez * s, oz = pb.z + ex * s + ez * c;
+        const back = front ? -0.5 : 1.5 + hash(i, 8, 60) * 3.5, lat = (front ? 2.5 : 1) + hash(i, 9, 60) * 3, up = 2.2 + hash(i, 10, 60) * 3.2;
+        const vx = -c * back - s * lat * side, vz = -s * back + c * lat * side;
+        const p = [ox + vx * age, 0.3 + up * age - 4.9 * age * age, oz + vz * age];
+        if (p[1] < 0) continue;
+        const q = cam.project(p); if (!q) continue;
+        const a = 1 - age / life;
+        g.set(q[0], q[1], a > 0.7 ? "@" : a > 0.45 ? "*" : hash(i, 11, 60) > 0.5 ? "°" : "·", `rgba(240,248,255,${0.3 + a * 0.7})`, q[2] + 0.1);
+      }
+
+      // ---------- Schneefall ----------
+      for (let i = 0; i < 170; i++) {
+        const dens = i < 70 ? 1 : smooth(41.5, 43, t) * (1 - smooth(LOOP - 1, LOOP, t));
         if (dens <= 0.01) continue;
         const y = (hash(i, 1, 30) * (R + 6) + T * (2 + hash(i, 2, 30) * 3)) % (R + 6) - 3;
         const x = (hash(i, 3, 30) * W + Math.sin(T * 0.7 + i) * 2.5) % W;
-        g.set(x, y, hash(i, 4, 30) > 0.75 ? "*" : "·", `rgba(240,246,255,${0.8 * dens})`, 80);
+        g.set(x, y, hash(i, 4, 30) > 0.75 ? "*" : "·", `rgba(240,246,255,${0.8 * dens})`, 1e5);
       }
     },
   });
