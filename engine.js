@@ -180,3 +180,43 @@ ASCII.banner = (text, rows, font = "bold 64px Georgia, serif") => {
   }
   return { cols, rows, cells };
 };
+
+// ===== 2D-Figuren aus Kapseln (Türchen 9, 12) =====
+// x in "Einheiten" (1 Einheit = Zeilenhöhe, also 1/0.6 Spalten), y in Zeilen. Material m = {h, s, l, tex?}.
+// Jede Form wird wie ein runder Körper schattiert (Licht kommt aus Richtung light = [x, y, z]).
+ASCII.P2 = (g, { ramp = ".:-=+*#%@", light = [0.55, -0.45, 0.7] } = {}) => {
+  const { clamp } = ASCII, { hsl } = ASCII.S3, X = u => u / 0.6;
+  const [LX, LY, LZ] = light, RAMP = ramp;
+  const shadeAt = (nx, ny) => { const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)); return clamp(0.15 + 0.85 * (nx * LX + ny * LY + nz * LZ)); };
+  const paint = (q, r, s, m, z) => {
+    const ch = m.tex ? m.tex(q, r, s) : RAMP[Math.round(s * (RAMP.length - 1))];
+    g.set(q, r, ch, hsl(m.h, m.s, m.l * (0.45 + 0.75 * s)), z);
+  };
+  // Kapsel von (ax,ay) nach (bx,by) mit Radius r0 -> r1 (x in Einheiten, y in Zeilen)
+  const cap = (ax, ay, bx, by, r0, r1, m, z) => {
+    const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-6, rm = Math.max(r0, r1);
+    for (let r = Math.floor(Math.min(ay, by) - rm); r <= Math.ceil(Math.max(ay, by) + rm); r++)
+      for (let q = Math.floor(X(Math.min(ax, bx) - rm)); q <= Math.ceil(X(Math.max(ax, bx) + rm)); q++) {
+        const px = q * 0.6, k = clamp(((px - ax) * dx + (r - ay) * dy) / L2);
+        const cx = ax + dx * k, cy = ay + dy * k, rad = r0 + (r1 - r0) * k;
+        const ox = px - cx, oy = r - cy, d = Math.hypot(ox, oy);
+        if (d > rad) continue;
+        paint(q, r, shadeAt(ox / rad, oy / rad), m, z);
+      }
+  };
+  const ell = (cx, cy, rx, ry, m, z) => {
+    for (let r = Math.floor(cy - ry); r <= Math.ceil(cy + ry); r++)
+      for (let q = Math.floor(X(cx - rx)); q <= Math.ceil(X(cx + rx)); q++) {
+        const nx = (q * 0.6 - cx) / rx, ny = (r - cy) / ry;
+        if (nx * nx + ny * ny > 1) continue;
+        paint(q, r, shadeAt(nx, ny), m, z);
+      }
+  };
+  // Zwei-Knochen-Arm: Schulter S, Hand T -> Ellbogen (bend = +1/-1 wählt die Seite)
+  const elbow = (sx, sy, tx, ty, l1, l2, bend) => {
+    const d = Math.min(Math.hypot(tx - sx, ty - sy), l1 + l2 - 0.01), base = Math.atan2(ty - sy, tx - sx);
+    const a = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+    return [sx + l1 * Math.cos(base + bend * a), sy + l1 * Math.sin(base + bend * a)];
+  };
+  return { cap, ell, elbow, X };
+};
