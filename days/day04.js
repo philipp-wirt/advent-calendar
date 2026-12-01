@@ -7,7 +7,6 @@
     const a = x * x + 2.25 * y * y + z * z - 1;
     return a * a * a - x * x * z * z * z - 0.1125 * y * y * z * z * z;
   };
-  const TINT = ["#ffd36e", "#9be27a", "#c9a0ff", "#7fd4ff"];
 
   registerDay(4, {
     cols: 120, rows: 66,
@@ -49,7 +48,9 @@
         const ch = RAMP[Math.round(light * (RAMP.length - 1))];
         // Farbe hängt an der Stelle auf dem Herz, nicht am Bildschirm -> dreht sich mit
         const h = hash(Math.round(x * 14), Math.round(y * 14), Math.round(Z * 14));
-        const col = h > 0.9 ? TINT[Math.floor(h * 40) % TINT.length] : `hsl(${340 + h * 15},${70 + light * 20}%,${30 + light * 55}%)`;
+        // Grundfarbe läuft langsam einmal durch den Farbkreis (alle 24 s), mit leichtem Verlauf von oben nach unten
+        const hue = ((t * 15 + Z * 25 + h * 12) % 360 + 360) % 360;
+        const col = h > 0.93 ? `hsl(${(hue + 180) % 360},90%,${55 + light * 35}%)` : `hsl(${Math.round(hue)},${70 + Math.round(light * 20)}%,${Math.round(30 + light * 55)}%)`;
         g.set(sx, sy, ch, col, 10 + hit);
       }
 
