@@ -169,25 +169,17 @@
           pine(side * (6.2 + r * 3), z + r * 3, 6.2 + r * 2.5, -side * (1.6 + r * 1.4), 3 + r * 1.6, kk * 3 + side);
         }
       }
-      // Wegweiser links: "ERICE ←"
-      for (let k = Math.floor((zr - 90) / PER); k <= Math.ceil((zr + 10) / PER); k++) {
-        const z = k * PER - 70, b = cam.project([-3.3, 0, z]), tp = cam.project([-3.3, 1.9, z]); if (!b || !tp || -b[2] < 2) continue;
-        for (let yy = Math.round(tp[1]); yy <= b[1]; yy++) g.set(b[0], yy, "|", hsl(0, 0, 60), b[2]);
-        const hw = 0.7 * F / -tp[2], hh = 0.35 * 0.6 * F / -tp[2];
-        for (let yy = Math.round(tp[1] - hh); yy <= tp[1] + hh; yy++) for (let xx = Math.round(tp[0] - hw); xx <= tp[0] + hw; xx++) g.set(xx, yy, "▓", hsl(150, 50, 18), tp[2] + 0.1);
-        if (hw * 2 > 9) g.text(Math.round(tp[0] - 3), Math.round(tp[1]), "ERICE ←", "#f4f4f4", tp[2] + 0.2);
-      }
 
       // ---------- die beiden auf ihren Rädern ----------
       const pts = [];
       const rider = (bx, bz, who) => {
         const her = who === "her", k = her ? 0.93 : 1;
         const Wp = (lx, ly, lz) => [bx + lx, ly, bz - lz];                  // lokal: lz nach vorne
-        const dist_ = -zr + (her ? 0.2 : 0), phi = dist_ / 0.34 * 0.45 + (her ? 1.3 : 0);
+        const dist_ = -zr + (her ? 0.2 : 0), phi = -(dist_ / 0.34 * 0.45 + (her ? 1.3 : 0));   // oben bewegt sich das Pedal nach vorne
         const FR = { h: 220, s: 8, l: 16 }, MET = { h: 220, s: 6, l: 62 }, BASK = { h: 30, s: 10, l: 14 };
         // Räder
         for (const hz of [-0.52, 0.55]) {
-          const hub = Wp(0, 0.34, hz), rot = dist_ / 0.34;
+          const hub = Wp(0, 0.34, hz), rot = -dist_ / 0.34;
           for (let i = 0; i < 90; i++) { const a = i / 90 * Math.PI * 2; for (const [r, c] of [[0.34, FR], [0.3, MET]]) pts.push({ p: [hub[0], hub[1] + Math.sin(a) * r, hub[2] + Math.cos(a) * r], n: [her ? -1 : 1, 0, 0], c, two: 1 }); }
           for (let s = 0; s < 12; s++) { const a = s / 12 * Math.PI * 2 + rot; for (let j = 1; j < 9; j++) pts.push({ p: [hub[0], hub[1] + Math.sin(a) * j * 0.034, hub[2] + Math.cos(a) * j * 0.034], n: [1, 0, 0], c: MET, two: 1 }); }
         }
