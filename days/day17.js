@@ -464,15 +464,6 @@
         }
         g.set(x, y, ch, col, 0);
       }
-      // Bildunterschriften (handschriftlich) ab mittlerem Zoom
-      if (Z > 2) CARDS.forEach((c, i) => {
-        if (!vis[i]) return;
-        const sy = (c.py + 1 + 1.6 + IH + 1.8 - camY) * Z + R / 2, sx = (c.x - camX) * Z + W / 2;
-        if (Z < 3.4) { for (let k = 0; k < c.cap.length; k++) if (c.cap[k] !== " ") g.set(Math.round(sx - c.cap.length / 2) + k, Math.round(sy), c.cap[k], hsl(225, 45, 32), 5); return; }
-        const bn = c.bn || (c.bn = ASCII.banner(c.cap, 9, "italic bold 64px 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive"));
-        const ox = Math.round(sx - bn.cols / 2), oy = Math.round(sy - bn.rows / 2 + 1);
-        for (const [q, r, v] of bn.cells) if (v > 0.3) g.set(ox + q, oy + r, v > 0.65 ? "▓" : "▒", hsl(225, 50, 34 - v * 8), 5);
-      });
       // Anfang: Blitz klingt ab
       const fl = 1 - smooth(0, 1.2, t);
       if (fl > 0) for (let y = 0; y < R; y++) for (let x = 0; x < W; x++) if (hash(x, y, 70) < fl) g.set(x, y, "█", hsl(40, 30, 94), 1e7);
