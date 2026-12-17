@@ -84,10 +84,10 @@ function loadDay(n) {
   });
 }
 
-async function openDoor(n) {
+async function openDoor(n, push = true) {
   const def = await loadDay(n) || window.DAYS[0];
   store.add(n);
-  history.pushState({ door: n }, "", `#${n}`);
+  if (push) history.pushState({ door: n }, "", `#${n}`);
   show(def, n);
 }
 
@@ -129,10 +129,15 @@ function close() {
   renderGrid();
 }
 
-$("back").onclick = () => history.back();
-window.addEventListener("popstate", () => { const n = +location.hash.slice(1); n && isUnlocked(n) ? openDoor(n) : close(); });
+// Zurück: war die Tür im Kalender geöffnet, einfach einen Schritt zurück; nach Neuladen direkt zum Kalender
+function goBack() {
+  if (history.state && history.state.door) history.back();
+  else { history.replaceState(null, "", location.pathname + location.search); close(); }
+}
+$("back").onclick = goBack;
+window.addEventListener("popstate", () => { const n = +location.hash.slice(1); n && isUnlocked(n) ? openDoor(n, false) : close(); });
 window.addEventListener("resize", () => current && current.fit && current.fit());
-document.addEventListener("keydown", e => e.key === "Escape" && current && !(e.target.matches && e.target.matches("input, textarea")) && history.back());
+document.addEventListener("keydown", e => e.key === "Escape" && current && !(e.target.matches && e.target.matches("input, textarea")) && goBack());
 
 // Platzhalter, falls ein Tag noch keine Datei hat
 registerDay(0, {
@@ -146,5 +151,5 @@ registerDay(0, {
 
 renderGrid();
 const initial = +location.hash.slice(1);
-if (initial && isUnlocked(initial)) openDoor(initial);
+if (initial && isUnlocked(initial)) openDoor(initial, false);
 setInterval(() => !current && renderGrid(), 60000); // um Mitternacht automatisch aktualisieren
