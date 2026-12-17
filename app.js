@@ -94,6 +94,17 @@ async function openDoor(n) {
 function show(def, n) {
   $("calendar").hidden = true; $("door").hidden = false;
   $("caption").textContent = def.caption ? def.caption.replace("{n}", n) : "";
+  // Türchen als normale Webseite (statt ASCII-Animation)
+  const old = $("page"); if (old) old.remove();
+  $("art").hidden = !!def.html;
+  if (def.html) {
+    cancelAnimationFrame(raf);
+    const el = document.createElement("div"); el.id = "page";
+    $("stage").appendChild(el);
+    current = { def, page: el };
+    def.html(el);
+    return;
+  }
   const grid = ASCII.createGrid(def.cols, def.rows);
   current = { def, grid, start: performance.now() };
   const fit = () => { const r = $("stage").getBoundingClientRect(); renderer.fit(grid, r); };
@@ -111,6 +122,8 @@ function show(def, n) {
 }
 
 function close() {
+  if (current && current.def.unmount) current.def.unmount();
+  const pg = $("page"); if (pg) pg.remove();
   current = null; cancelAnimationFrame(raf);
   $("door").hidden = true; $("calendar").hidden = false;
   renderGrid();
@@ -118,8 +131,8 @@ function close() {
 
 $("back").onclick = () => history.back();
 window.addEventListener("popstate", () => { const n = +location.hash.slice(1); n && isUnlocked(n) ? openDoor(n) : close(); });
-window.addEventListener("resize", () => current && current.fit());
-document.addEventListener("keydown", e => e.key === "Escape" && current && history.back());
+window.addEventListener("resize", () => current && current.fit && current.fit());
+document.addEventListener("keydown", e => e.key === "Escape" && current && !(e.target.matches && e.target.matches("input, textarea")) && history.back());
 
 // Platzhalter, falls ein Tag noch keine Datei hat
 registerDay(0, {
