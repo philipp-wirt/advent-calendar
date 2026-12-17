@@ -1,164 +1,177 @@
-// Türchen 11: Schneeflocken-Kaleidoskop. Ein großer Eiskristall wächst Ast für Ast, sechsfach gespiegelt,
-// schimmert in allen Eisfarben, zerspringt in kleine Flocken – und ein neuer, anders geformter wächst nach.
+// Türchen 19: Schneeflocken-Kaleidoskop. Ein großer Eiskristall wächst Ast für Ast, Zweig für Zweig, sechsfach
+// gespiegelt, bis er fast das ganze Bild füllt, dehnt sich noch ein Stück weiter aus, schimmert und zerspringt.
+// Jeder neue Kristall hat eine andere Form und wird aus einer anderen Mischung von Farben gebaut.
 (() => {
-  const { hash } = ASCII;
-  const LOOP = 26, GROW = 13, BREAK = 20.5;
+  const { hash, clamp, ease } = ASCII;
+  const W = 180, R = 108, CX = W / 2, CY = R / 2;
+  const LOOP = 30, GROW = 16, BREAK = 24.5;
+  const SZ = 44;                                   // Armlänge (Einheit 1) in Zeilen
+  const RES = 1.5;                                 // Abtastpunkte pro Zelle (je Richtung)
+  const NX = Math.ceil(W * RES), NY = Math.ceil(R * RES);
+  const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 
-  // Ein Kristall aus Strecken in einem Arm (Winkel 0), der dann 6-mal gedreht wird.
-  // Jede Strecke: a, b (Einheiten, Armlänge = 1), t0/t1 (Wachstumszeit), w (Dicke), kind
+  // Farbmischungen: jeder Kristall bekommt eine davon (Farbton, Sättigung, Helligkeit)
+  const PALETTES = [
+    [[195, 85, 70], [225, 80, 68], [268, 70, 74], [178, 75, 80]],      // Eis
+    [[48, 95, 62], [22, 92, 60], [345, 85, 64], [292, 70, 68]],        // Sonnenuntergang
+    [[150, 80, 56], [176, 85, 58], [278, 72, 68], [320, 80, 66]],      // Nordlicht
+    [[330, 88, 72], [198, 90, 70], [52, 95, 66], [282, 75, 74]],       // Bonbon
+    [[8, 90, 60], [40, 95, 62], [195, 88, 64], [222, 80, 72]],         // Feuer und Eis
+    [[128, 60, 52], [88, 70, 56], [45, 92, 62], [0, 0, 94]],           // Tannenwald
+    [[350, 72, 72], [24, 82, 66], [44, 72, 76], [0, 0, 96]],           // Rosé und Gold
+    [[262, 80, 68], [302, 80, 66], [202, 90, 62], [168, 80, 66]],      // Galaxie
+    [[0, 85, 60], [120, 60, 50], [0, 0, 96], [45, 95, 60]],            // Weihnachten
+    [[185, 90, 62], [315, 90, 66], [55, 100, 62], [135, 75, 58]],      // Neon
+  ];
+
+  // ---------- Kristall erzeugen: Strecken im Grundkeil (Arm entlang +x, obere Hälfte) ----------
   function crystal(seed) {
-    const R = (i, k = 0) => hash(seed * 31 + i, k, 9);
-    const S = [];
-    const speed = GROW / 1.15;
-    const seg = (a, b, d0, w, kind = "line") => {
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      S.push({ a, b, t0: 0.4 + d0 * speed / 1.1, t1: 0.4 + (d0 + len) * speed / 1.1, w, kind });
-      return d0 + len;
-    };
-    const rot = (v, ang) => [v[0] * Math.cos(ang) - v[1] * Math.sin(ang), v[0] * Math.sin(ang) + v[1] * Math.cos(ang)];
-    // Hauptarm
-    seg([0, 0], [1, 0], 0, 2);
-    // Mitte: Sechseck-Plättchen
-    const hexR = 0.12 + R(1) * 0.1;
-    S.push({ hex: true, r: hexR, t0: 0.2, t1: 1.6, kind: "plate" });
-    if (R(2) > 0.4) S.push({ hex: true, r: hexR * 1.9, t0: 1.2, t1: 3, kind: "plate" });
-    // Seitenäste: symmetrisch zu beiden Seiten in 60°
-    const n = 2 + Math.floor(R(3) * 3);
-    for (let k = 0; k < n; k++) {
-      const p = 0.22 + (k + R(10 + k) * 0.5) / n * 0.68;
-      const L = (1 - p) * (0.35 + R(20 + k) * 0.55);
-      for (const s of [1, -1]) {
-        const dir = rot([1, 0], s * Math.PI / 3), b = [p + dir[0] * L, dir[1] * L];
-        const d1 = seg([p, 0], b, p, 1);
-        // Zweige an den Seitenästen, parallel zum Hauptarm
-        if (L > 0.18) {
-          const m = 1 + Math.floor(R(30 + k) * 1.5);
-          for (let j = 1; j <= m; j++) {
-            const q = j / (m + 1), base = [p + dir[0] * L * q, dir[1] * L * q], L2 = L * (0.25 + R(40 + k * 3 + j) * 0.3);
-            seg(base, [base[0] + L2, base[1]], p + L * q, 0);
-            const d2 = rot(dir, s * Math.PI / 3);
-            if (R(50 + k + j) > 0.75) seg(base, [base[0] + d2[0] * L2 * 0.8, base[1] + d2[1] * L2 * 0.8], p + L * q, 0);
-          }
-        }
-        if (R(60 + k) > 0.75) S.push({ star: b, r: 0.04 + R(70 + k) * 0.04, t0: S[S.length - 1].t1, t1: S[S.length - 1].t1 + 1, kind: "tip" });
-        void d1;
+    const Rn = (i, k = 0) => hash(seed * 131 + i, k, 9);
+    let rc = 0; const rnd = () => Rn(rc++, 1);
+    const segs = [];
+    const inWedge = p => p[1] >= -1e-4 && Math.atan2(p[1], p[0]) <= Math.PI / 6 - 0.012 && Math.hypot(p[0], p[1]) <= 1.02;
+    const branch = (a, ang, L, depth, d0, w, cat) => {
+      let b = [a[0] + Math.cos(ang) * L, a[1] + Math.sin(ang) * L];
+      if (depth > 0) { let tries = 0; while (!inWedge(b) && tries++ < 14) { L *= 0.82; b = [a[0] + Math.cos(ang) * L, a[1] + Math.sin(ang) * L]; } if (!inWedge(b) || L < 0.025) return; }
+      segs.push({ a, b, L, w0: w, w1: w * (depth === 0 ? 0.45 : 0.6), d0, cat });
+      if (depth >= 3 || L < 0.06) return;
+      const n = depth === 0 ? 6 + Math.floor(rnd() * 4) : depth === 1 ? 2 + Math.floor(rnd() * 2) : rnd() > 0.45 ? 1 : 0;
+      for (let k = 1; k <= n; k++) {
+        const p = clamp((k + (rnd() - 0.5) * 0.7) / (n + 1), 0.08, 0.95);
+        const base = [a[0] + Math.cos(ang) * L * p, a[1] + Math.sin(ang) * L * p];
+        const rest = L * (1 - p);
+        const L2 = depth === 0 ? Math.min(base[0] * 0.95, rest * (0.55 + rnd() * 0.6)) : rest * (0.45 + rnd() * 0.5);
+        const sides = depth === 0 ? [1] : rnd() > 0.35 ? [1, -1] : [rnd() > 0.5 ? 1 : -1];
+        for (const s of sides) branch(base, ang + s * Math.PI / 3, L2 * (s < 0 ? 0.8 : 1), depth + 1, d0 + L * p, w * 0.62, depth + 1);
       }
-    }
-    // Spitze des Hauptarms: kleiner Stern oder Plättchen
-    S.push({ star: [1, 0], r: 0.07 + R(80) * 0.06, t0: GROW - 1, t1: GROW, kind: "tip" });
-    return { S, hue: 190 + R(90) * 70, spin: R(91) > 0.5 ? 1 : -1 };
+    };
+    branch([0, 0], 0, 1, 0, 0, 0.034, 0);
+    // Zwischenarme auf der Winkelhalbierenden (zwölfstrahliger Eindruck), wachsen etwas später
+    if (Rn(5) > 0.25) branch([0.12, 0.12 * Math.tan(Math.PI / 6)], Math.PI / 6, 0.22 + Rn(6) * 0.25, 1, 0.25, 0.018, 1);
+    const plate = { r: 0.1 + Rn(7) * 0.08, ring: Rn(8) > 0.4 };
+    const tipPlates = segs.filter(s => s.cat <= 1 && Rn(20 + segs.indexOf(s)) > 0.55).map(s => ({ c: s.b, r: 0.02 + 0.03 * Rn(40 + segs.indexOf(s)), d0: s.d0 + s.L }));
+    let maxD = 0; for (const s of segs) maxD = Math.max(maxD, s.d0 + s.L);
+    const pal = PALETTES[Math.floor(hash(seed, 3, 17) * PALETTES.length)];
+    const shift = Math.floor(hash(seed, 4, 17) * 4);
+    return { segs, plate, tipPlates, maxD, pal: pal.map((_, i) => pal[(i + shift) % pal.length]) };
   }
-  const cache = new Map();
-  const getC = s => { if (!cache.has(s)) { if (cache.size > 4) cache.clear(); cache.set(s, crystal(s)); } return cache.get(s); };
 
-  // Zeichen nach Richtung (auf dem Bildschirm), damit Linien wie gezeichnet aussehen
-  const dirChar = (dx, dy) => {
-    let a = Math.atan2(-dy, dx * 0.6) * 180 / Math.PI; if (a < 0) a += 180;
-    return a < 22 || a >= 158 ? "-" : a < 68 ? "/" : a < 112 ? "|" : "\\";
-  };
+  // ---------- Kristall auf feine Abtastpunkte rastern (zwölf Kopien: 6 Drehungen x Spiegelung) ----------
+  const DIRS = "-/|\\";
+  const dirIdx = (dx, dy) => { let a = Math.atan2(dy, dx) * 180 / Math.PI; if (a < 0) a += 180; return a < 22 || a >= 158 ? 0 : a < 68 ? 1 : a < 112 ? 2 : 3; };
+  function rasterize(C) {
+    const N = NX * NY;
+    const tA = new Float32Array(N).fill(1e9), lev = new Float32Array(N).fill(-1), cat = new Int8Array(N), dir = new Int8Array(N), piece = new Int32Array(N), rad = new Float32Array(N);
+    const speed = (GROW - 1.2) / C.maxD;
+    const put = (i, t, l, c, d, pc, r) => { if (l > lev[i] || (l === lev[i] && t < tA[i])) { tA[i] = Math.min(tA[i], t); lev[i] = l; cat[i] = c; dir[i] = d; piece[i] = pc; rad[i] = r; } else if (t < tA[i]) tA[i] = t; };
+    const toS = ([x, y]) => [CX * RES + x * SZ / 0.6 * RES, CY * RES - y * SZ * RES];          // Einheit -> Abtastgitter
+    const fromS = (sx, sy) => [((sx / RES) - CX) * 0.6 / SZ, (CY - sy / RES) / SZ];
+    const xf = [];
+    for (let k = 0; k < 6; k++) for (const m of [1, -1]) { const A = k * Math.PI / 3, c = Math.cos(A), s = Math.sin(A); xf.push(p => [p[0] * c - p[1] * m * s, p[0] * s + p[1] * m * c]); }
+    C.segs.forEach((sg, si) => xf.forEach((f, fi) => {
+      const a = f(sg.a), b = f(sg.b), dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9;
+      const wMax = Math.max(sg.w0, 0.75 / SZ * 0.6 * 1.2);
+      const pa = toS(a), pb = toS(b), pad = wMax * SZ / 0.6 * RES + 1;
+      const d = dirIdx(dx / 0.6 * 0.6, dy);                                        // Bildschirmrichtung (x in Einheiten)
+      for (let sy = Math.floor(Math.min(pa[1], pb[1]) - pad); sy <= Math.ceil(Math.max(pa[1], pb[1]) + pad); sy++) {
+        if (sy < 0 || sy >= NY) continue;
+        for (let sx = Math.floor(Math.min(pa[0], pb[0]) - pad); sx <= Math.ceil(Math.max(pa[0], pb[0]) + pad); sx++) {
+          if (sx < 0 || sx >= NX) continue;
+          const [px, py] = fromS(sx, sy), k = clamp(((px - a[0]) * dx + (py - a[1]) * dy) / L2);
+          const qx = a[0] + dx * k - px, qy = a[1] + dy * k - py, dist = Math.hypot(qx, qy);
+          const w = Math.max(sg.w0 + (sg.w1 - sg.w0) * k, 0.62 / SZ);                // mindestens gut eine halbe Zeile
+          if (dist > w) continue;
+          const f2 = dist / w, l = (3 - sg.cat) + (1 - f2);
+          put(sy * NX + sx, 0.5 + (sg.d0 + sg.L * k) * speed + f2 * 0.15, l, sg.cat, f2 < 0.4 && w * SZ > 1.1 ? 4 : f2 < 0.75 && w * SZ > 0.9 ? 5 : d, si * 12 + fi, Math.hypot(px, py));
+        }
+      }
+    }));
+    // Sechseck-Plättchen in der Mitte und kleine Plättchen an Astspitzen
+    const hexD = (px, py) => { let m = 0; for (let j = 0; j < 3; j++) { const a = j * Math.PI / 3; m = Math.max(m, Math.abs(px * Math.cos(a) + py * Math.sin(a))); } return m; };
+    const plateAt = (c, r, t0, dur, pc, ring) => {
+      for (let k = 0; k < (c[0] === 0 && c[1] === 0 ? 1 : 12); k++) {
+        const cc = k === 0 ? c : xf[k](c);
+        const ps = toS(cc), pad = r * SZ / 0.6 * RES + 2;
+        for (let sy = Math.floor(ps[1] - pad); sy <= Math.ceil(ps[1] + pad); sy++) for (let sx = Math.floor(ps[0] - pad); sx <= Math.ceil(ps[0] + pad); sx++) {
+          if (sx < 0 || sy < 0 || sx >= NX || sy >= NY) continue;
+          const [px, py] = fromS(sx, sy), h = hexD(px - cc[0], py - cc[1]) / (r * Math.cos(Math.PI / 6));
+          if (h > 1) continue;
+          const ridge = Math.abs(h - 0.55) < 0.07 || (ring && Math.abs(h - 0.82) < 0.05) || h > 0.9;
+          put(sy * NX + sx, t0 + h * dur, ridge ? 2.6 : 2.2, 4, ridge ? 6 : 7, pc + k, Math.hypot(px, py));
+        }
+      }
+    };
+    plateAt([0, 0], C.plate.r, 0.2, 1.6, 1e6, C.plate.ring);
+    C.tipPlates.forEach((tp, i) => plateAt(tp.c, tp.r, 0.5 + tp.d0 * speed, 0.6, 2e6 + i * 12, false));
+    // nur gefüllte Punkte merken
+    const idx = []; for (let i = 0; i < N; i++) if (tA[i] < 1e8) idx.push(i);
+    return { idx: Int32Array.from(idx), tA, lev, cat, dir, piece, rad };
+  }
+
+  const cache = new Map();
+  const getC = s => { if (!cache.has(s)) { if (cache.size > 2) cache.delete(cache.keys().next().value); const C = crystal(s); C.ras = rasterize(C); cache.set(s, C); } return cache.get(s); };
+
+  // Farbe zwischen zwei Palettenfarben mischen (Farbton auf kürzestem Weg)
+  const mix = (a, b, k) => { let dh = b[0] - a[0]; if (dh > 180) dh -= 360; if (dh < -180) dh += 360; return [(a[0] + dh * k + 360) % 360, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; };
 
   registerDay(19, {
-    cols: 150, rows: 86, vary: true,
+    cols: W, rows: R, vary: true,
     caption: "Türchen 19",
     frame(g, T) {
-      const { clamp, ease, stars } = ASCII, { hsl } = ASCII.S3;
-      const W = g.cols, Rr = g.rows, t = T % LOOP, round = Math.floor(T / LOOP);
-      const cx = W / 2, cy = Rr / 2, SZ = 36;                          // Armlänge in Zeilen
+      const { hsl } = ASCII.S3;
+      const t = T % LOOP, round = Math.floor(T / LOOP);
+      const C = getC(round), P = C.pal, ras = C.ras;
+      if (t > LOOP - 4 && !cache.has(round + 1)) getC(round + 1);           // nächsten Kristall rechtzeitig vorbereiten
 
-      // Hintergrund: tiefes Blau mit leisem Farbschleier, Sterne, kleine bunte Flocken
-      for (let i = 0; i < 520; i++) {
-        const x = hash(i, 1, 3) * W, y = hash(i, 2, 3) * Rr, d = Math.hypot((x - cx) * 0.6, y - cy) / 50;
+      // ---------- Hintergrund: tiefe Nacht in der Farbe des Kristalls, Sterne, bunte Flöckchen ----------
+      const bgH = P[0][0];
+      for (let i = 0; i < 700; i++) {
+        const x = hash(i, 1, 3) * W, y = hash(i, 2, 3) * R, d = Math.hypot((x - CX) * 0.6, y - CY) / 60;
         const tw = 0.5 + 0.5 * Math.sin(T * (0.5 + hash(i, 4, 3)) + i);
-        g.set(x, y, tw > 0.8 ? ":" : ".", hsl(220 + 60 * Math.sin(T * 0.1 + d * 3), 50, 10 + tw * 10 * (1 - Math.min(1, d))), -100);
+        g.set(x, y, tw > 0.8 ? ":" : ".", hsl((bgH + 40 * Math.sin(T * 0.1 + d * 3) + 360) % 360, 45, 8 + tw * 9 * (1 - Math.min(1, d))), -100);
       }
-      stars(g, T, 80, 11);
-      for (let i = 0; i < 60; i++) {
-        const sp = 1.5 + hash(i, 5, 4) * 2.5, y = (hash(i, 6, 4) * (Rr + 8) + T * sp) % (Rr + 8) - 4;
-        const x = (hash(i, 7, 4) * W + Math.sin(T * 0.6 + i) * 3) % W;
-        g.set(x, y, hash(i, 8, 4) > 0.7 ? "*" : "+", hsl(180 + hash(i, 9, 4) * 140, 70, 70), -50);
+      ASCII.stars(g, T, 90, 11);
+      for (let i = 0; i < 80; i++) {
+        const sp = 1.5 + hash(i, 5, 4) * 2.5, y = (hash(i, 6, 4) * (R + 8) + T * sp) % (R + 8) - 4;
+        const x = (hash(i, 7, 4) * W + Math.sin(T * 0.6 + i) * 3) % W, c = P[i % P.length];
+        g.set(x, y, hash(i, 8, 4) > 0.7 ? "*" : "+", hsl(c[0], c[1], Math.min(85, c[2] + 5)), -50);
       }
 
-      const C = getC(round), ang0 = 0;                                   // nicht drehen: so bleiben die Linien sauber
-      const brk = clamp((t - BREAK) / 4);                                // 0..1: Zerspringen
-      const shimmer = t > GROW ? 1 : 0;
-      const ripple = (r) => 0.5 + 0.5 * Math.sin(r * 9 - T * 3);
-      const put = (X, Y, ch, r, w, z, extra = 0) => {
-        // Farbe: Eisfarben, die mit dem Abstand zur Mitte und mit der Zeit durch den Farbkreis wandern
-        const hue = (C.hue + 55 * Math.sin(r * 3.5 - T * 0.7) + extra + 360) % 360, rp = ripple(r);
-        const l = (58 + w * 9 + rp * 16 * (0.4 + shimmer * 0.6)) * (1 - brk * 0.7);
-        if (brk > 0.4 && hash(Math.round(X), Math.round(Y), Math.floor(T * 8)) < brk - 0.3) return;
-        g.set(X, Y, ch, hsl(hue, 75 - w * 15, Math.min(96, l)), 10 + w);
-      };
-      // Alle Strecken 6-mal gedreht und gespiegelt zeichnen
-      for (let k = 0; k < 6; k++) {
-        const A = ang0 + k * Math.PI / 3, ca = Math.cos(A), sa = Math.sin(A);
-        const rotp = p => [p[0] * ca - p[1] * sa, p[0] * sa + p[1] * ca];
-        // Splitter: jedes Stück fliegt als Ganzes von der Mitte weg und dreht sich dabei etwas
-        let off = [0, 0];
-        const kick = (mid, seed) => {
-          if (brk <= 0) { off = [0, 0]; return; }
-          const m = rotp(mid), r = Math.hypot(m[0], m[1]) + 0.05, f = brk * brk * (0.25 + hash(seed, k, 5) * 0.8);
-          off = [m[0] / r * f, m[1] / r * f - brk * brk * 0.4];
-        };
-        const tr = p => { const q = rotp(p); return [cx + (q[0] + off[0]) * SZ / 0.6, cy - (q[1] + off[1]) * SZ]; };
-        for (const s of C.S) {
-          const prog = clamp((t - s.t0) / Math.max(0.01, s.t1 - s.t0));
-          if (prog <= 0) continue;
-          if (brk >= 1) continue;
-          const si = C.S.indexOf(s);
-          if (s.hex) {                                                   // Sechseck-Plättchen in der Mitte
-            if (k > 0) continue;
-            off = [0, 0];
-            for (let j = 0; j < 6; j++) {
-              const a1 = ang0 + j * Math.PI / 3 + Math.PI / 6, a2 = a1 + Math.PI / 3, rr = s.r * ease(prog);
-              const p1 = tr([Math.cos(a1 - ang0) * rr, Math.sin(a1 - ang0) * rr]), p2 = tr([Math.cos(a2 - ang0) * rr, Math.sin(a2 - ang0) * rr]);
-              const n = Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) * 1.4) + 1;
-              for (let i = 0; i <= n; i++) put(p1[0] + (p2[0] - p1[0]) * i / n, p1[1] + (p2[1] - p1[1]) * i / n, dirChar(p2[0] - p1[0], p2[1] - p1[1]), rr, 1, 12, 40);
-            }
-            continue;
-          }
-          if (s.star) {                                                  // kleiner Stern an einer Spitze
-            const [x, y] = tr(s.star), rr = s.r * ease(prog) * SZ;
-            for (const m of [1, -1]) {
-              kick([s.star[0], s.star[1] * m], si * 2 + (m > 0 ? 0 : 1));
-              const [xm, ym] = tr([s.star[0], s.star[1] * m]);
-              put(xm, ym, "*", 0.9, 2, 14, 60);
-              for (let j = 0; j < 6; j++) {
-                const a = j * Math.PI / 3 + A, ex = Math.cos(a) * rr, ey = Math.sin(a) * rr;
-                for (let q = 1; q <= rr; q++) put(xm + Math.cos(a) * q / 0.6, ym - Math.sin(a) * q, dirChar(Math.cos(a), -Math.sin(a)), 0.9, 1, 13, 60);
-                void ex; void ey;
-              }
-            }
-            void x; void y;
-            continue;
-          }
-          for (const m of [1, -1]) {                                     // Strecke und ihr Spiegelbild
-            if (m < 0 && Math.abs(s.a[1]) < 1e-6 && Math.abs(s.b[1]) < 1e-6) continue;
-            const a = [s.a[0], s.a[1] * m], b = [s.a[0] + (s.b[0] - s.a[0]) * prog, (s.a[1] + (s.b[1] - s.a[1]) * prog) * m];
-            kick([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], si * 2 + (m > 0 ? 0 : 1));
-            const p1 = tr(a), p2 = tr(b), dx = p2[0] - p1[0], dy = p2[1] - p1[1];
-            const n = Math.ceil(Math.hypot(dx, dy) * 1.5) + 1, ch = dirChar(dx, dy);
-            const nx = -dy / (Math.hypot(dx, dy) || 1), ny = dx / (Math.hypot(dx, dy) || 1);
-            for (let i = 0; i <= n; i++) {
-              const x = p1[0] + dx * i / n, y = p1[1] + dy * i / n, r = Math.hypot(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n);
-              put(x, y, ch, r, s.w, 11);
-              if (s.w >= 2) { put(x + nx * 1.2, y + ny * 0.7, ch, r, 0, 10, 25); put(x - nx * 1.2, y - ny * 0.7, ch, r, 0, 10, -25); }
-            }
-            // Wachstumsspitze funkelt
-            if (prog < 1) g.set(p2[0], p2[1], "*", "#ffffff", 20);
-          }
+      // ---------- Kristall ----------
+      const brk = clamp((t - BREAK) / 4.5);                                  // 0..1: Zerspringen
+      const scale = 0.84 + 0.14 * ease(t / GROW) + 0.2 * smooth(GROW, BREAK, t);   // wächst und dehnt sich weiter aus
+      const shim = smooth(GROW - 2, GROW + 1, t);
+      const CH = ["-", "/", "|", "\\", "@", "#", "=", ":"];
+      const { idx, tA, lev, cat, dir, piece, rad } = ras;
+      for (let n = 0; n < idx.length; n++) {
+        const i = idx[n], ta = tA[i];
+        if (ta > t) continue;
+        const sx = i % NX, sy = (i / NX) | 0;
+        let X = (sx / RES - CX) * 0.6, Y = CY - sy / RES;                    // in Zeilen-Einheiten, Mitte = 0
+        X *= scale; Y *= scale;
+        const pc = piece[i];
+        if (brk > 0) {
+          if (hash(pc, 3, 7) < brk * 1.25 - 0.35 && hash(sx, sy, Math.floor(T * 10)) < brk) continue;   // Splitter lösen sich auf
+          const r = Math.hypot(X, Y) + 1, f = brk * brk * (14 + hash(pc, 1, 7) * 36);
+          X += X / r * f; Y += Y / r * f - brk * brk * 10 * hash(pc, 2, 7);
         }
-        // Lichtfunken, die die Arme entlanglaufen
-        off = [0, 0];
-        if (t > 2 && brk <= 0) for (let j = 0; j < 3; j++) {
-          const u = ((T * 0.25 + j / 3 + k * 0.13) % 1) * Math.min(1, t / GROW);
-          const [x, y] = tr([u, 0]);
-          g.set(x, y, "*", `rgba(255,255,255,${0.6 + 0.4 * Math.sin(T * 8 + j)})`, 25);
-        }
+        const col = CX + X / 0.6, row = CY - Y;
+        const r = rad[i], c = cat[i];
+        // Farbe: wandert von der Mitte nach außen durch die Palette, Äste etwas versetzt
+        const f = (r * 2.6 + c * 0.55 - T * 0.22) % P.length, f0 = ((Math.floor(f) % P.length) + P.length) % P.length;
+        const base = mix(P[f0], P[(f0 + 1) % P.length], ((f % 1) + 1) % 1);
+        const wave = 0.5 + 0.5 * Math.sin(r * 11 - T * 3.2);
+        const fresh = t - ta < 0.22;                                          // frisch gewachsene Spitze funkelt
+        const L = Math.min(97, base[2] * (0.72 + 0.12 * (lev[i] - 3 + c)) + wave * 18 * (0.25 + 0.75 * shim) - brk * 30);
+        g.set(col, row, fresh ? "*" : CH[dir[i]], fresh ? "#ffffff" : hsl(base[0], base[1], Math.max(10, L)), 10 + lev[i]);
       }
-      // Glanz in der Mitte
+      // Funken, die an den Hauptarmen entlanglaufen
+      if (t > 2 && brk <= 0) for (let k = 0; k < 6; k++) for (let j = 0; j < 3; j++) {
+        const u = ((T * 0.22 + j / 3 + k * 0.13) % 1) * Math.min(1, t / GROW), A = k * Math.PI / 3;
+        g.set(CX + Math.cos(A) * u * SZ * scale / 0.6, CY - Math.sin(A) * u * SZ * scale, "*", `rgba(255,255,255,${(0.6 + 0.4 * Math.sin(T * 8 + j)).toFixed(2)})`, 25);
+      }
       const core = 0.5 + 0.5 * Math.sin(T * 2);
-      if (brk < 1) g.set(cx, cy, "@", hsl((C.hue + T * 12) % 360, 60, 80 + core * 15), 30);
+      if (brk < 1) g.set(CX, CY, "@", hsl(P[0][0], 60, 82 + core * 14), 30);
     },
   });
 })();
