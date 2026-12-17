@@ -3,7 +3,7 @@
 // Speicher: Ist FIREBASE_URL gesetzt, teilen sich alle Geräte die Liste (Firebase Realtime Database, REST).
 // Sonst bleibt sie nur auf diesem Gerät (localStorage).
 (() => {
-  const FIREBASE_URL = "";          // z. B. "https://bucketlist-xxxx-default-rtdb.europe-west1.firebasedatabase.app"
+  const FIREBASE_URL = "https://advent-bucketlist-default-rtdb.europe-west1.firebasedatabase.app";
   const PATH = "bucketlist";
   const SEED = ["Mettbrötchen", "Glühgin", "Nürnberger Döner", "Russisches Essen (Manti)", "Reh (Elke)", "Rinderzunge", "Pizza King", "Knochenmark-Brühe"];
 
@@ -33,29 +33,29 @@
 
   const CSS = `
   #page{width:100%;height:100%;overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:46px 4px 8px;-webkit-overflow-scrolling:touch}
-  .bl{width:100%;max-width:520px;background:#fffaf2;color:#2b2622;border-radius:18px;padding:26px 22px 20px;box-shadow:0 10px 40px rgba(0,0,0,.45);
-      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;position:relative}
-  .bl h1{font-size:26px;margin:0 0 2px;letter-spacing:-.3px}
-  .bl .lead{margin:0 0 18px;color:#857a70;font-size:15px}
+  .bl{width:100%;max-width:520px;background:linear-gradient(180deg,#141518,#0a0a0c);color:#e6e8ec;border:1px solid #3a3d44;border-radius:18px;padding:26px 22px 20px;
+      box-shadow:0 10px 40px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;position:relative}
+  .bl h1{font-size:27px;margin:0 0 18px;letter-spacing:.2px;background:linear-gradient(180deg,#ffffff 10%,#b9bec7 55%,#7d828c 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
   .bl form{display:flex;gap:8px;margin-bottom:18px}
-  .bl input{flex:1;min-width:0;font:inherit;font-size:16px;padding:11px 14px;border:1.5px solid #e6dccf;border-radius:12px;background:#fff;color:inherit;outline:none}
-  .bl input:focus{border-color:#c8463d}
-  .bl button.add{font:inherit;font-size:16px;font-weight:600;padding:0 16px;border:0;border-radius:12px;background:#c8463d;color:#fff;cursor:pointer}
+  .bl input{flex:1;min-width:0;font:inherit;font-size:16px;padding:11px 14px;border:1px solid #33363c;border-radius:12px;background:#1a1b1f;color:inherit;outline:none}
+  .bl input::placeholder{color:#6f737c}
+  .bl input:focus{border-color:#b9bec7}
+  .bl button.add{font:inherit;font-size:20px;font-weight:600;width:48px;border:0;border-radius:12px;background:linear-gradient(180deg,#f2f3f5,#a9aeb7);color:#111;cursor:pointer}
   .bl button.add:active{transform:scale(.97)}
-  .bl h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:#a0958a;margin:18px 0 6px;font-weight:600}
+  .bl h2{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:#8b9099;margin:18px 0 6px;font-weight:600}
   .bl ul{list-style:none;margin:0;padding:0}
-  .bl li{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid #f0e8dd;font-size:17px;animation:pop .25s ease}
+  .bl li{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid #222429;font-size:17px;animation:pop .25s ease}
   .bl li:last-child{border-bottom:0}
-  .bl .tick{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid #d5c9bb;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff;padding:0;transition:.15s}
-  .bl .tick:hover{border-color:#3c9a5f}
-  .bl li.done .tick{background:#3c9a5f;border-color:#3c9a5f}
+  .bl .tick{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid #555a63;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;color:#111;padding:0;transition:.15s}
+  .bl .tick:hover{border-color:#d4d8de}
+  .bl li.done .tick{background:linear-gradient(180deg,#f2f3f5,#a9aeb7);border-color:#c9cdd3}
   .bl li .txt{flex:1;word-break:break-word}
-  .bl li.done .txt{color:#9b9187;text-decoration:line-through;text-decoration-color:rgba(60,154,95,.6)}
-  .bl li .date{font-size:13px;color:#b0a597;white-space:nowrap}
-  .bl .del{flex:none;border:0;background:none;color:#c9bdb0;font-size:20px;cursor:pointer;padding:0 2px;line-height:1;opacity:.6}
-  .bl .del:hover{color:#c8463d;opacity:1}
-  .bl .empty{color:#b0a597;font-size:15px;padding:8px 4px}
-  .bl .status{font-size:12px;color:#b0a597;text-align:right;margin-top:14px;min-height:1em}
+  .bl li.done .txt{color:#7b8089;text-decoration:line-through;text-decoration-color:rgba(200,205,212,.5)}
+  .bl li .date{font-size:13px;color:#6f737c;white-space:nowrap}
+  .bl .del{flex:none;border:0;background:none;color:#5b5f68;font-size:20px;cursor:pointer;padding:0 2px;line-height:1}
+  .bl .del:hover{color:#e6e8ec}
+  .bl .empty{color:#6f737c;font-size:15px;padding:8px 4px}
+  .bl .status{font-size:12px;color:#5b5f68;text-align:right;margin-top:14px;min-height:1em}
   .bl .confetti{position:absolute;pointer-events:none;font-size:20px;animation:fly 1s ease-out forwards}
   @keyframes pop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
   @keyframes fly{to{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}`;
@@ -94,7 +94,7 @@
     const box = root.querySelector(".bl"), r = box.getBoundingClientRect();
     for (let i = 0; i < 10; i++) {
       const e = document.createElement("span"); e.className = "confetti";
-      e.textContent = ["🎉", "✨", "😋", "❤️", "🍴"][i % 5];
+      e.textContent = ["✨", "🥂", "😋", "❤️", "🍴"][i % 5];
       e.style.left = (x - r.left) + "px"; e.style.top = (y - r.top) + "px";
       const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 60;
       e.style.setProperty("--dx", Math.cos(a) * d + "px"); e.style.setProperty("--dy", Math.sin(a) * d - 30 + "px"); e.style.setProperty("--r", (Math.random() * 120 - 60) + "deg");
@@ -108,8 +108,7 @@
       root = el;
       if (!document.getElementById("bl-css")) { const st = document.createElement("style"); st.id = "bl-css"; st.textContent = CSS; document.head.appendChild(st); }
       el.innerHTML = `<div class="bl">
-        <h1>Unsere Essens-Bucketlist</h1>
-        <p class="lead">Was wir noch zusammen essen wollen.</p>
+        <h1>Gourmet Bucketlist</h1>
         <form><input placeholder="Neue Idee …" maxlength="80" enterkeyhint="done"><button class="add" type="submit">+</button></form>
         <h2>Noch offen</h2><ul class="open"></ul>
         <h2>Schon gegessen<span class="cnt"></span></h2><ul class="done"></ul>
