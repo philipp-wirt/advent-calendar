@@ -44,7 +44,9 @@
       for (let y = Math.floor(y0 + r * chh); y < y0 + (r + 1) * chh; y++) for (let x = Math.floor(x0 + q * cw); x < x0 + (q + 1) * cw; x++) { sum += d[(y * w + x) * 4 + 3]; n++; }
       cells[r * cols + q] = sum / Math.max(1, n) / 255;
     }
-    return { cols, rows, cells };
+    // Spaltengrenzen der einzelnen Buchstaben (für das Einblenden Buchstabe für Buchstabe)
+    const xb = [...text].map((_, i) => (20 + ctx.measureText(text.slice(0, i)).width - x0) / cw).concat([cols + 1]);
+    return { cols, rows, cells, xb };
   };
 
   // ---------- Feste Szene einmal per Strahl berechnen ----------
@@ -195,10 +197,11 @@
       T = Math.max(0, T);                                    // erster Frame kann minimal negativ sein
       const { hsl } = ASCII.S3;
       if (!BG) { buildBG(); cam = ASCII.S3.camera({ yaw: CAM.yaw, pitch: CAM.pitch, dist: CAM.dist, F: CAM.F, cx: W / 2, cy: cyS, at: CAM.at }); }
-      if (!TRIP) { const f = "900 120px 'Arial Black', Impact, 'Helvetica Neue', Arial, sans-serif"; TRIP = [fitText("TRRRRRRRR", 150, 20, f), fitText("RRRIPLAAA!", 162, 22, f)]; }
+      if (!TRIP) { const f = "900 120px 'Arial Black', Impact, 'Helvetica Neue', Arial, sans-serif"; TRIP = [fitText("TRRRRRRRRRRRR", 160, 18, f), fitText("RRRRRRIPLAAA!", 160, 18, f)]; }
       const k = Math.floor(T / POSS), tt = T - k * POSS, team = k % 2, side = team === 0 ? 1 : -1, st = shotType(k);
       const made = tt >= 9.55, tripla = st === 3 ? clamp((tt - 9.55) / 2.4) : 0, trOn = tripla > 0 && tripla < 1;
-      const hype = trOn ? Math.max(0, 1 - tripla * 0.9) : 0;
+      const ts = tripla * 2.4, IP = 1.45;                    // Sekunden seit dem Treffer; ab IP steht "IPLAAA!" da
+      const hype = trOn && ts > IP ? Math.max(0, 1 - (ts - IP) / 1.3) : 0;
 
       // ---------- Hintergrund aus dem Speicher, Zuschauer bewegen sich ----------
       const N = W * R;
@@ -207,8 +210,8 @@
         if (BG.crowd[i]) {
           const s = BG.seed[i];
           if (hype > 0 && s > 0.35) {                                           // alle springen auf, Arme hoch, Handyblitze
-            if (hash(i, Math.floor(T * 8), 14) > 0.9) { ch = "Y"; col = "#ffffff"; }
-            else if (hash(i, Math.floor(T * 12), 15) > 0.985) { ch = "*"; col = "#fffbe0"; }
+            if (hash(i, Math.floor(T * 5), 14) > 0.95) { ch = "Y"; col = "#e8e8e8"; }
+            else if (hash(i, Math.floor(T * 6), 15) > 0.994) { ch = "*"; col = "#fffbe0"; }
           } else if (hash(i, Math.floor(T * 1.5 + s * 9), 16) > 0.995) { ch = "·"; col = "#fff6d0"; }   // vereinzelte Handylichter
         }
         g.ch[i] = ch; g.col[i] = col;
@@ -296,8 +299,7 @@
             let ch = "█", col = hsl(0, 0, 6);
             const frame = u < 0.02 || u > 0.98 || v < 0.04 || v > 0.96;
             if (frame) col = hsl(0, 0, 25);
-            else if (trOn && Math.floor(T * 8) % 2 === 0) { ch = "█"; col = (Math.floor(u * 12) + Math.floor(v * 5)) % 2 ? hsl(48, 100, 55) : "#ffffff"; }
-            else if (v < 0.72 && (u < 0.36 || u > 0.64)) {                          // Live-Bild: Spielfeld mit Punkten
+                        else if (v < 0.72 && (u < 0.36 || u > 0.64)) {                          // Live-Bild: Spielfeld mit Punkten
               const uu = u < 0.36 ? u / 0.36 : (u - 0.64) / 0.36, live = hash(Math.floor(uu * 14 + T * 2), Math.floor(v * 8), 30) > 0.9;
               ch = live ? "•" : "▓"; col = live ? (hash(Math.floor(uu * 9), 1, 31) > 0.5 ? "#111" : "#fff") : (v < 0.15 ? hsl(357, 70, 45) : hsl(205, 40, 70));
             } else if (v < 0.72) {                                                    // Virtus-Logo
@@ -333,21 +335,27 @@
 
       // ---------- TRRRRIPLAAA: blitzen, zittern, wackeln ----------
       if (trOn) {
-        const pop = 1 - Math.pow(1 - clamp(tripla * 6), 3), flash = Math.floor(T * 14) % 2;
-        // kurzer heller Blitz über alles
-        if (tripla < 0.06) for (let i = 0; i < N; i++) if (hash(i, 2, 40) > 0.4) g.col[i] = "#fffbe8";
+        // Buchstabe für Buchstabe: T, dann rollt ein R nach dem anderen, zum Schluss "IPLAAA!" auf einmal
+        const appear = gi => gi === 0 ? 0 : gi <= 18 ? 0.1 + gi * 0.07 : IP;
+        let newest = 0; for (let gi = 0; gi <= 18; gi++) if (appear(gi) <= ts) newest = gi;
         TRIP.forEach((S, li) => {
-          const ox = Math.round(W / 2 - S.cols / 2 + (li ? 3 : -3) * (1 - pop) * 6), oy = Math.round(R * 0.36 + li * 23 - (1 - pop) * 8);
+          const ox = Math.round(W / 2 - S.cols / 2), oy = Math.round(R * 0.34 + li * 21);
           for (let r = 0; r < S.rows; r++) for (let q = 0; q < S.cols; q++) {
             const v = S.cells[r * S.cols + q]; if (v < 0.45) continue;
-            const L = Math.floor(q / 16) + li * 20, jx = Math.round((hash(L, Math.floor(T * 30), 41) - 0.5) * 3), jy = Math.round((hash(L, Math.floor(T * 30), 42) - 0.5) * 3);
-            const x = ox + q + jx, y = oy + r + jy, top = r < S.rows / 2;
+            let li2 = 0; while (S.xb[li2 + 1] <= q + 0.5) li2++;
+            const gi = li * 13 + li2, t0 = appear(gi); if (ts < t0) continue;
+            const isR = gi >= 1 && gi <= 18, age = ts - t0;
+            // das gerade gerollte R zittert, alle R schwingen leicht, solange gerollt wird
+            const jit = gi === newest && ts < IP ? Math.round((hash(gi, Math.floor(T * 40), 41) - 0.5) * 2.4) : 0;
+            const wave = isR && ts < IP + 0.3 ? Math.round(Math.sin(T * 30 + gi * 0.9) * 0.7) : 0;
+            const popY = age < 0.08 ? -1 : 0;
+            const x = ox + q + jit, y = oy + r + wave + popY;
             for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) g.set(x + dx, y + dy, "█", "#000000", 3e6);   // dunkler Rand
-            g.set(x, y, v > 0.7 ? "█" : "▓", (flash ^ li) ? (top ? "#fff36b" : "#ffb000") : (top ? "#ffffff" : "#ff4d4d"), 3e6 + 50);
+            g.set(x, y, v > 0.7 ? "█" : "▓", gi > 18 ? (r < S.rows / 2 ? "#ffe066" : "#ffc12e") : (r < S.rows / 2 ? "#ffffff" : "#dcdcdc"), 3e6 + 50);
           }
         });
         // Bild wackelt
-        const shake = (1 - tripla) * 3.2, sx = Math.round((hash(Math.floor(T * 30), 1, 43) - 0.5) * 2 * shake), sy = Math.round((hash(Math.floor(T * 30), 2, 43) - 0.5) * shake);
+        const shake = ts > IP ? Math.max(0, 1 - (ts - IP) / 0.5) * 1.6 : 0, sx = Math.round((hash(Math.floor(T * 30), 1, 43) - 0.5) * 2 * shake), sy = Math.round((hash(Math.floor(T * 30), 2, 43) - 0.5) * shake);
         if (sx || sy) {
           const ch = g.ch.slice(), col = g.col.slice();
           for (let y = 0; y < R; y++) for (let x = 0; x < W; x++) {
